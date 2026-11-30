@@ -694,7 +694,8 @@ function handleFile(file){
       const wb=XLSX.read(e.target.result,{type:'array'});
       const ws=wb.Sheets[wb.SheetNames[0]];
       const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
-      processarRows(rows,file.name);
+      const mat=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      if(!processarInventario(mat,file.name)) processarRows(rows,file.name);
     }catch(err){toast('Erro ao ler arquivo: '+err.message,'err');}
   };
   reader.readAsArrayBuffer(file);
@@ -716,6 +717,30 @@ function parseNumeroPtBr(v){
   s=s.replace(/[^0-9.\-]/g,'');
   const n=parseFloat(s);
   return isNaN(n)?0:n;
+}
+
+// Layout do sistema (fixo, por posição): B=Filial C=Inventário D=Linha
+// G=Produto(código) H=Nome I=Qtde Estoque S=Custo Unit. Dados a partir da linha 2.
+// Valores como "11,00" / "323,8100" viram número (zeros à direita ignorados).
+function processarInventario(mat,filename){
+  const h=(mat[0]||[]).map(x=>String(x).toUpperCase().replace(/[^A-Z]/g,''));
+  if(h[6]!=='PRODUTO'||h[7]!=='NOME'||!h[8].startsWith('QTDEESTOQUE')) return false;
+  const prods=[]; let fil='',inv='';
+  mat.slice(1).forEach(r=>{
+    const nome=String(r[7]||'').trim();
+    const id=String(r[6]||'').trim().replace(/\.0+$/,'');
+    if(!nome||!id) return;
+    const q=parseNumeroPtBr(r[8]);
+    if(q<0) return;
+    fil=fil||String(r[1]||'').trim().replace(/\.0+$/,'');
+    inv=inv||String(r[2]||'').trim().replace(/\.0+$/,'');
+    prods.push({id,nome,linha:String(r[3]||'SEM LINHA').trim(),
+      qtde_sistema:Math.round(q*1e4)/1e4,custo:Math.round(parseNumeroPtBr(r[18])*1e4)/1e4});
+  });
+  if(!prods.length){toast('Nenhum produto encontrado','err');return true;}
+  ativarPainel(prods,fil?'Filial '+fil:filename.replace(/\.[^.]+$/,'').slice(0,14).toUpperCase());
+  if(inv){META.num=inv;salvarEstado();}
+  return true;
 }
 
 // ═══════════════════════════════════════════════════
