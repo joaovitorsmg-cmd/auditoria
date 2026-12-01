@@ -653,7 +653,7 @@ function continuarContagem(){
   document.getElementById('screen-main').style.display='block';
   document.getElementById('btmbar').style.display='flex';
   document.getElementById('prog-wrap').style.display='block';
-  document.getElementById('hdr-sub').textContent=`Agroquima · ${filialInfo.tag} · ${PRODS.length} produtos`;
+  atualizarHdr();
   document.getElementById('hdr-filial').textContent=filialInfo.tag.replace('Filial ','F').slice(0,8);
   atualizarBotaoPDF(); atualizarFaseBanner();
   renderChips(); renderLista(); atualizarProg();
@@ -739,7 +739,7 @@ function processarInventario(mat,filename){
   });
   if(!prods.length){toast('Nenhum produto encontrado','err');return true;}
   ativarPainel(prods,fil?'Filial '+fil:filename.replace(/\.[^.]+$/,'').slice(0,14).toUpperCase());
-  if(inv){META.num=inv;salvarEstado();}
+  if(inv){META.num=inv;atualizarHdr();salvarEstado();}
   return true;
 }
 
@@ -790,6 +790,11 @@ function processarRows(rows,filename){
   ativarPainel(prods,ftag);
 }
 
+function atualizarHdr(){
+  const t=filialInfo&&filialInfo.tag||'';
+  document.getElementById('hdr-sub').textContent=`Agroquima · ${t}${META&&META.num&&META.num!=='—'?' · Inv. '+META.num:''} · ${PRODS.length} produtos`;
+}
+
 function ativarPainel(prods,ftag){
   prods.sort((a,b)=>{
     const lc=a.linha.localeCompare(b.linha,'pt-BR',{sensitivity:'base'});
@@ -797,7 +802,7 @@ function ativarPainel(prods,ftag){
   });
   PRODS=prods; ST={}; FASE=1; META={num:'',data:'',resp:''};
   filialInfo={tag:ftag};
-  document.getElementById('hdr-sub').textContent=`Agroquima · ${ftag} · ${prods.length} produtos`;
+  atualizarHdr();
   document.getElementById('hdr-filial').textContent=ftag.replace('Filial ','F').slice(0,8);
   document.getElementById('screen-upload').style.display='none';
   document.getElementById('screen-main').style.display='block';
@@ -1369,7 +1374,7 @@ function confirmarGerarPDF(){
     cont:document.getElementById('m-cont').value.trim()||'Contagem',
     resp:document.getElementById('m-resp').value.trim()
   };
-  META.num=meta.num; META.resp=meta.resp;
+  META.num=meta.num; META.resp=meta.resp; atualizarHdr();
   salvarEstado();
   fecharModal('modal-inv');
   if(_onGerarPDF){_onGerarPDF(meta);_onGerarPDF=null;}
