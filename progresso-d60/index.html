@@ -279,6 +279,18 @@
   .evol-spark-card .pct { font-size:10px; font-variant-numeric:tabular-nums; }
   @media (max-width:640px) { .evol-bar-row { grid-template-columns:100px 1fr 80px; } }
 
+  /* Inadimplência da Filial — visual sóbrio/executivo, sem cores vibrantes decorativas */
+  .inad-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:10px; }
+  .inad-kpi-card { background:var(--bg-card); border-radius:10px; padding:12px 14px; box-shadow:var(--sombra); border-left:3px solid #475569; }
+  .inad-kpi-card .label { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--texto-ter); margin-bottom:4px; }
+  .inad-kpi-card .val { font-size:18px; font-weight:800; color:var(--texto); }
+  .inad-kpi-card .sub { font-size:10px; color:var(--texto-mut); margin-top:2px; }
+  .inad-plano-box { background:var(--bg-card); border-radius:10px; padding:14px 18px; box-shadow:var(--sombra); border-left:3px solid #475569; }
+  .inad-plano-item { display:flex; gap:10px; padding:7px 0; border-bottom:1px solid var(--cinza-bd); font-size:12.5px; color:var(--texto-sec); align-items:flex-start; }
+  .inad-plano-item:last-child { border-bottom:none; }
+  .inad-plano-item .num { flex-shrink:0; width:20px; height:20px; border-radius:50%; background:var(--bg-input); color:var(--texto); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .inad-plano-item b { color:var(--texto); }
+
   .kpi-card { cursor:pointer; transition:box-shadow .15s, transform .1s; }
   .kpi-card:hover { box-shadow:0 0 0 2px #2563EB66; transform:translateY(-1px); }
   #kpi-detalhe-panel {
@@ -762,6 +774,7 @@
     <button class="tab-btn" id="tab-btn-recebimentos" onclick="trocarAba('recebimentos')">💰 Recebimentos</button>
     <button class="tab-btn" id="tab-btn-novostiulos" onclick="trocarAba('novostiulos')">📈 Novos Títulos</button>
     <button class="tab-btn" id="tab-btn-provvenc" onclick="trocarAba('provvenc')">⏰ Próx. Vencimentos</button>
+    <button class="tab-btn" id="tab-btn-inad" onclick="trocarAba('inad')">📉 Inadimplência</button>
   </div>
 
   <!-- FILTROS GLOBAIS — afetam Painel, Relatório e Evolução -->
@@ -1205,6 +1218,112 @@
     </div>
   </div>
 
+  <div class="tab-page" id="tab-inad">
+    <div style="padding:20px 28px">
+
+      <!-- Estado inicial: ainda não há nenhum vencido importado no app (raro — a importação
+           semanal normal, feita no Painel, já alimenta esta aba automaticamente) -->
+      <div id="inad-cta" style="text-align:center;padding:60px 20px">
+        <div style="font-size:40px;margin-bottom:12px">📉</div>
+        <div style="font-size:16px;font-weight:700;color:var(--texto)">Inadimplência da Filial</div>
+        <div style="font-size:12px;color:var(--texto-mut);max-width:560px;margin:4px auto 20px">
+          Nenhum vencido importado ainda. Esta aba usa a última planilha de vencidos importada
+          no Painel (semana de referência mostrada no topo) — vá até lá e importe primeiro.
+        </div>
+      </div>
+
+      <!-- Conteúdo: usa os vencidos já importados no Painel; só falta o faturamento -->
+      <div id="inad-content" style="display:none">
+
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+          <div id="inad-semana-info" style="font-size:11px;color:var(--texto-mut)"></div>
+
+          <button class="btn-limpar" style="width:auto;padding:6px 12px;font-size:12px" onclick="document.getElementById('inad-fat-input').click()">💵 Enviar faturamento</button>
+          <input type="file" id="inad-fat-input" accept=".xls,.xlsx" style="display:none" onchange="importarFaturamentoInad(this)">
+          <div id="inad-fat-info" style="font-size:11px;color:var(--texto-mut)"></div>
+
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div style="position:relative">
+              <button class="btn-limpar" style="width:auto;padding:6px 12px;font-size:12px;display:inline-flex;gap:6px;align-items:center" onclick="inadToggleFiltrosPanel()">
+                🔍 Filtros (regional/filial)
+                <span id="inad-filtros-badge" style="display:none;background:var(--azul-med);color:#fff;border-radius:10px;font-size:10px;padding:1px 7px;font-weight:700"></span>
+              </button>
+              <div id="inad-filtros-panel" style="display:none;position:absolute;top:36px;right:0;z-index:60;background:var(--bg-card);border:1px solid var(--cinza-bd);border-radius:10px;box-shadow:var(--sombra);padding:14px;width:280px;max-height:440px;overflow-y:auto">
+                <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--texto-ter);margin-bottom:6px">Regional <span style="font-weight:400;text-transform:none">(nenhuma = todas)</span></div>
+                <div id="inad-regional-list" style="margin-bottom:12px;border-bottom:1px solid var(--cinza-bd);padding-bottom:10px"></div>
+                <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--texto-ter);margin-bottom:6px">Filial <span style="font-weight:400;text-transform:none">(nenhuma = todas)</span></div>
+                <div id="inad-filial-list" style="max-height:180px;overflow-y:auto"></div>
+                <div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px">
+                  <button class="btn-limpar" style="width:auto;font-size:11px;padding:5px 10px" onclick="limparFiltrosInad()">Limpar tudo</button>
+                  <button class="btn-export" style="padding:5px 12px;font-size:11px" onclick="inadToggleFiltrosPanel()">Aplicar / Fechar</button>
+                </div>
+              </div>
+            </div>
+            <button class="btn-export" onclick="exportarInadimplenciaXLS()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+              XLS
+            </button>
+            <button class="btn-export" style="background:#7C3AED" onclick="exportarInadimplenciaPNG()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              PNG
+            </button>
+          </div>
+        </div>
+
+        <div id="inad-export-area">
+          <div id="inad-indice" style="margin-bottom:16px"></div>
+
+          <div id="inad-ranking-wrap" style="background:var(--bg-card);border-radius:10px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--sombra)">
+            <div style="font-size:12px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px">Ranking por filial — total vencido</div>
+            <div class="evol-bar-list" id="inad-ranking-list"></div>
+          </div>
+
+          <div id="inad-plano" style="margin-bottom:16px"></div>
+
+          <div style="background:var(--bg-card);border-radius:10px;overflow:hidden;box-shadow:var(--sombra);margin-bottom:16px">
+            <div style="padding:12px 16px;font-size:12px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.6px">Principais devedores</div>
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:12px">
+                <thead><tr style="background:var(--azul);color:#fff;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px">
+                  <th style="padding:9px 12px;text-align:left">Cliente</th>
+                  <th style="padding:9px 12px;text-align:left">Filial</th>
+                  <th style="padding:9px 12px;text-align:right">Títulos</th>
+                  <th style="padding:9px 12px;text-align:right">Valor</th>
+                </tr></thead>
+                <tbody id="inad-devedores-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="background:var(--bg-card);border-radius:10px;overflow:hidden;box-shadow:var(--sombra)">
+            <div style="padding:12px 16px;font-size:12px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.6px">Títulos vencidos</div>
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap">
+                <thead><tr style="background:var(--azul);color:#fff;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px">
+                  <th class="sort-th" data-col="filial" style="padding:9px 12px;text-align:left" onclick="inadSortBy('filial')">Filial<span class="sort-ico"></span></th>
+                  <th class="sort-th" data-col="cliente" style="padding:9px 12px;text-align:left" onclick="inadSortBy('cliente')">Cliente<span class="sort-ico"></span></th>
+                  <th style="padding:9px 12px;text-align:left">Título/NF</th>
+                  <th class="sort-th" data-col="vencto" style="padding:9px 12px;text-align:right" onclick="inadSortBy('vencto')">Vencto<span class="sort-ico"></span></th>
+                  <th class="sort-th" data-col="atraso" style="padding:9px 12px;text-align:right" onclick="inadSortBy('atraso')">Dias<span class="sort-ico"></span></th>
+                  <th style="padding:9px 12px;text-align:center">Situação</th>
+                  <th class="sort-th" data-col="valor" style="padding:9px 12px;text-align:right" onclick="inadSortBy('valor')">Valor<span class="sort-ico"></span></th>
+                </tr></thead>
+                <tbody id="inad-tbody"></tbody>
+              </table>
+            </div>
+            <div id="inad-empty" style="display:none;padding:40px;text-align:center;color:var(--texto-mut);font-size:13px">📭 Nenhum título para este filtro.</div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div id="inad-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;align-items:center;justify-content:center" onclick="_inadFecharModal(event)">
+      <div id="inad-modal-box" style="background:var(--bg-card);border-radius:12px;padding:20px;max-width:640px;width:92%;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)" onclick="event.stopPropagation()"></div>
+    </div>
+  </div>
+
 </div>
 
 <div id="toast"></div>
@@ -1353,6 +1472,11 @@ let MODO = 'consulta';
 let AUDITOR_ATUAL = '';
 let vencidosData = {};      // {lj: [{cliente,representante,vencto,atraso,valor,sit}]}
 let semanaAtual  = null;    // '2026-06-12'
+// Jurídico: única informação que não existe em nenhum outro lugar do app (não dá pra
+// calcular a partir do D60_HIST), por isso é a única aba extra que ainda guardamos.
+// % do total da empresa e tendência semanal da aba Inadimplência são calculados
+// direto do D60_HIST (sempre disponível) — ver _inadDadosFilial/_inadTendencia.
+let juridicoData = {}; // {lj: [{cliente,codCliente,titulo,nf,vencto,atraso,valor}]} — mesmo formato de vencidosData, títulos em jurídico
 let auditorias   = {};      // {lj: [{auditor, data, d60_ref, pontuou, semana_ref}]}
 let filialSel    = null;
 let dadosTabela  = [];
@@ -1538,7 +1662,8 @@ async function salvarNuvem() {
 async function salvarVencidosNuvem() {
   if (!JSONBIN_VEN_ID || !JSONBIN_VEN_KEY) return;
   try {
-    const payload = JSON.stringify({ vencidosData, semanaAtual, d60Hist: D60_HIST, log: logImportacoes, ts: new Date().toISOString() });
+    const payload = JSON.stringify({ vencidosData, semanaAtual, d60Hist: D60_HIST, log: logImportacoes,
+      juridicoData, ts: new Date().toISOString() });
     const comprimido = LZString.compressToBase64(payload);
     const r = await fetch('https://api.jsonbin.io/v3/b/' + JSONBIN_VEN_ID, {
       method: 'PUT',
@@ -1590,6 +1715,7 @@ async function carregarVencidosNuvem() {
         semanaAtual  = registro.semanaAtual || semanaAtual;
         mesclarD60Hist(registro.d60Hist);
         mesclarLogImportacoes(registro.log);
+        if (registro.juridicoData) juridicoData = registro.juridicoData;
         const ts = registro.ts ? new Date(registro.ts).toLocaleDateString('pt-BR') : '—';
         document.getElementById('import-status').innerHTML = '<span class="import-status">☁️ Vencidos da nuvem (' + ts + ')</span>';
         document.getElementById('import-date-info').textContent = 'Semana de referência: ' + formatarData(semanaAtual);
@@ -1678,34 +1804,36 @@ function _processarImportacaoVencidos(file, semanaNova) {
       //  Situação: 'SIT.' | 'SIT'
       // ──────────────────────────────────────────────────────────────────
 
+      // Normaliza data para YYYY-MM-DD independente do formato da célula
+      // (compartilhada pelo parsing de vencidosData e das abas extras abaixo)
+      const _normDate = v => {
+        if (!v) return '';
+        if (v instanceof Date) {
+          // SheetJS com cellDates:true cria datas UTC — toISOString() é seguro
+          return v.toISOString().slice(0,10);
+        }
+        if (typeof v === 'number') {
+          const d = new Date((v - 25569) * 86400000);
+          return d.toISOString().slice(0,10);
+        }
+        const s = String(v).trim();
+        // Já normalizado (YYYY-MM-DD)
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        // DD/MM/YYYY, D/M/YYYY, DD/MM/YY (1 ou 2 dígitos para dia e mês)
+        if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(s)) {
+          const [dd, mm, yy] = s.split('/');
+          const yyyy = yy.length === 2 ? (parseInt(yy) > 50 ? '19' + yy : '20' + yy) : yy;
+          return `${yyyy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;
+        }
+        return s;
+      };
+
       // agrupar títulos por filial responsável (LOJA_LOT)
       vencidosData = {};
       rows.forEach(r => {
         const lj = parseInt(r['LOJA_LOT'] || r['LOJA'] || r['LJ'] || r['lj'] || 0);
         if (!lj) return;
         if (!vencidosData[lj]) vencidosData[lj] = [];
-        // Normaliza data para YYYY-MM-DD independente do formato da célula
-        const _normDate = v => {
-          if (!v) return '';
-          if (v instanceof Date) {
-            // SheetJS com cellDates:true cria datas UTC — toISOString() é seguro
-            return v.toISOString().slice(0,10);
-          }
-          if (typeof v === 'number') {
-            const d = new Date((v - 25569) * 86400000);
-            return d.toISOString().slice(0,10);
-          }
-          const s = String(v).trim();
-          // Já normalizado (YYYY-MM-DD)
-          if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-          // DD/MM/YYYY, D/M/YYYY, DD/MM/YY (1 ou 2 dígitos para dia e mês)
-          if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(s)) {
-            const [dd, mm, yy] = s.split('/');
-            const yyyy = yy.length === 2 ? (parseInt(yy) > 50 ? '19' + yy : '20' + yy) : yy;
-            return `${yyyy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;
-          }
-          return s;
-        };
         const vencto = _normDate(r['VENCTO'] || r['Vencto'] || '');
         vencidosData[lj].push({
           representante: (r['REPRESENTANTE: '] || r['REPRESENTANTE:'] || r['REPRESENTANTE'] || '').trim(),
@@ -1723,6 +1851,31 @@ function _processarImportacaoVencidos(file, semanaNova) {
           sit:           (r['SIT.'] || r['SIT'] || '').trim(),
         });
       });
+
+      // ── Aba extra opcional (Jurídico) — usada pela aba "Inadimplência da Filial".
+      // Nem toda planilha semanal a traz; quando ausente nesta semana, mantém o
+      // último valor conhecido (não zera). % do total da empresa e tendência
+      // semanal não dependem de nenhuma aba extra — vêm do D60_HIST (sempre existe).
+      const _shJur = wb.SheetNames.find(n => { const k = _normSh(n); return k === 'juridico' || k === 'jurídico'; });
+      if (_shJur) {
+        const jRows = XLSX.utils.sheet_to_json(wb.Sheets[_shJur], { defval: '', blankrows: false });
+        const novoJuridico = {};
+        jRows.forEach(r => {
+          const lj = parseInt(r['LOJA_LOT'] || r['LOJA'] || r['LJ'] || r['lj'] || 0);
+          if (!lj) return;
+          if (!novoJuridico[lj]) novoJuridico[lj] = [];
+          novoJuridico[lj].push({
+            cliente:    (r['CLIENTE'] || '').trim(),
+            codCliente: r['CÓDIGO_CLIENT'] || r['CODIGO_CLIENT'] || '',
+            titulo:     r['TÍTULO'] || r['TITULO'] || '',
+            nf:         r['N.F.'] || r['NF'] || '',
+            vencto:     _normDate(r['VENCTO'] || r['Vencto'] || ''),
+            atraso:     parseInt(r['ATRASO'] || 0),
+            valor:      parseFloat(r['VALOR'] || 0),
+          });
+        });
+        juridicoData = novoJuridico;
+      }
 
       // soma dos títulos por filial = novo D60 da semana, adicionado ao histórico
       Object.keys(vencidosData).forEach(lj => {
@@ -1945,7 +2098,7 @@ function renderTabela() {
 // ABAS
 // ════════════════════════════════════════════════════════════════════
 function trocarAba(aba) {
-  ['painel','relatorio','evolucao','recebimentos','novostiulos','provvenc'].forEach(id => {
+  ['painel','relatorio','evolucao','recebimentos','novostiulos','provvenc','inad'].forEach(id => {
     document.getElementById('tab-' + id)?.classList.toggle('active', aba === id);
     document.getElementById('tab-btn-' + id)?.classList.toggle('active', aba === id);
   });
@@ -1953,12 +2106,13 @@ function trocarAba(aba) {
   if (stWrap) stWrap.style.display = aba === 'evolucao' ? '' : 'none';
   // global filtros-bar only applies to Painel/Relatório/Evolução
   const filtrosBar = document.querySelector('.filtros-bar');
-  if (filtrosBar) filtrosBar.style.display = ['recebimentos','novostiulos','provvenc'].includes(aba) ? 'none' : '';
+  if (filtrosBar) filtrosBar.style.display = ['recebimentos','novostiulos','provvenc','inad'].includes(aba) ? 'none' : '';
   if (aba === 'relatorio')    renderRelatorioGeral();
   if (aba === 'evolucao')     renderEvolucao();
   if (aba === 'recebimentos') renderRecebimentos();
   if (aba === 'novostiulos')  renderNovosTitulos();
   if (aba === 'provvenc' && provVencData.length) renderProxVencimentos();
+  if (aba === 'inad') renderInadimplencia();
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -4082,6 +4236,18 @@ let provRegioesSel    = new Set();   // vazio = todas as regiões
 let _provRenderedRows = [];   // última tabela renderizada, p/ abrir o detalhe do cliente
 const provSortState   = { col: 'dias', dir: 'desc' };
 
+// ════════════════════════════════════════════════════════════════════
+// INADIMPLÊNCIA DA FILIAL — análise avulsa (upload próprio, não mexe no
+// fluxo semanal de vencidos do Painel). Nunca mostra supervisor/auditor.
+// ════════════════════════════════════════════════════════════════════
+let inadFaturamento     = {};        // {lj: valor} — independente do faturamento da aba Evolução
+let inadFaturamentoInfo = null;
+let inadFiltroRegionais = new Set(); // vazio = todas
+let inadFiltroFiliais   = new Set(); // vazio = todas
+let _inadDevedoresRows  = [];
+let _inadRenderedRows   = [];
+let _inadSortState      = { col: 'valor', dir: 'desc' };
+
 const PROV_FAIXAS = [
   { k:'0-15',  min:0,  max:15, cor:'#16A34A', corBg:'#DCFCE7', label:'0–15 dias'          },
   { k:'16-30', min:16, max:30, cor:'#D97706', corBg:'#FEF3C7', label:'16–30 dias'         },
@@ -4153,12 +4319,23 @@ function importarProxVencimentos(input) {
           titulo:        r['TÍTULO'] || r['TITULO'] || '',
           nf:            r['N.F.'] || r['N.F'] || r['NF'] || r['N. F.'] || '',
           emissao, vencto, dias,
-          ocorrencias:   parseInt(r['Total de Ocorrencias'] || r['TOTAL DE OCORRENCIAS'] || 1) || 1,
           valor:         parseFloat(r['VALOR'] || 0),
         });
       });
 
       if (!dados.length) { toast('⚠️ Nenhum título vencido entre 0 e 59 dias encontrado.'); return; }
+
+      // Ocorrências = quantas vezes este cliente aparece NESTA planilha (0-59 dias), não o
+      // "Total de Ocorrencias" bruto da planilha (que conta títulos fora desta janela e
+      // confundia o indicador "(Nx)" com o detalhe, que só mostra o que está aqui).
+      const contagemCliente = {};
+      dados.forEach(d => {
+        const chave = d.lj + '|' + (d.cliente || '').trim().toUpperCase();
+        contagemCliente[chave] = (contagemCliente[chave] || 0) + 1;
+      });
+      dados.forEach(d => {
+        d.ocorrencias = contagemCliente[d.lj + '|' + (d.cliente || '').trim().toUpperCase()];
+      });
 
       provVencData     = dados;
       provFaixasSel    = new Set(PROV_FAIXAS.map(f => f.k));
@@ -4586,6 +4763,455 @@ async function exportarProxVencimentosPNG() {
   try {
     const canvas = await html2canvas(el, { backgroundColor: getComputedStyle(document.body).backgroundColor || '#0A1628', scale: 2 });
     await _downloadPNG(canvas, 'D60_ProximosVencimentos_' + hoje() + '.png');
+    toast('✅ PNG exportado!');
+  } catch(e) {
+    toast('Erro ao gerar imagem: ' + e.message);
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// INADIMPLÊNCIA DA FILIAL — usa os vencidos já importados no Painel
+// (vencidosData/D60_HIST/juridicoData, vindos da importação semanal
+// normal); % do total e tendência vêm do D60_HIST. Só precisa de upload
+// próprio para o faturamento.
+// ════════════════════════════════════════════════════════════════════
+function importarFaturamentoInad(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', blankrows: false });
+      if (rows.length < 2) { toast('⚠️ Planilha de faturamento vazia.'); return; }
+
+      const mapaCidade = _filialPorCidade();
+      const resultado  = {};
+      const naoIdentificados = [];
+      for (let i = 1; i < rows.length; i++) {
+        const bruto = String(rows[i][0] || '').trim();
+        if (!bruto) continue;
+        const idx    = bruto.toUpperCase().lastIndexOf('VENDA');
+        const cidade = idx >= 0 ? bruto.slice(idx + 5) : bruto;
+        const lj     = mapaCidade[_normTexto(cidade)];
+        const valor  = _parseValorBR(rows[i][1]);
+        if (!lj) { naoIdentificados.push(bruto); continue; }
+        resultado[lj] = (resultado[lj] || 0) + valor;
+      }
+      if (!Object.keys(resultado).length) { toast('⚠️ Não consegui identificar nenhuma filial nesta planilha.'); return; }
+
+      inadFaturamento     = resultado;
+      inadFaturamentoInfo = { arquivo: file.name, qtd: Object.keys(resultado).length, naoIdentificados };
+      const info = document.getElementById('inad-fat-info');
+      if (info) info.textContent = '✅ ' + file.name + ' — ' + Object.keys(resultado).length + ' filial(is)';
+      renderInadimplencia();
+      toast('✅ Faturamento carregado: ' + Object.keys(resultado).length + ' filial(is)');
+    } catch(err) {
+      toast('⚠️ Erro ao ler o arquivo: ' + err.message);
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function _inadTitulosFlat() {
+  return Object.entries(vencidosData).flatMap(([lj, arr]) => arr.map(t => ({ ...t, lj: +lj })));
+}
+function _inadJuridicoFlat() {
+  return Object.entries(juridicoData).flatMap(([lj, arr]) => arr.map(t => ({ ...t, lj: +lj })));
+}
+
+// Tendência semanal calculada do D60_HIST — a mesma comparação que o Painel já faz,
+// sem depender de nenhuma aba extra da planilha (sempre disponível).
+function _inadTendencia(lj) {
+  const atual    = getD60Atual(lj);
+  const semAnt   = getSemanaAnterior(semanaAtual);
+  const anterior = (semAnt && D60_HIST[lj]) ? D60_HIST[lj][semAnt] : undefined;
+  if (atual === null || atual === undefined || anterior === undefined || anterior === null) return null;
+  const diferenca = atual - anterior;
+  const pct    = anterior !== 0 ? diferenca/anterior : (diferenca > 0 ? 1 : 0);
+  const status = diferenca > 0.01 ? 'AUMENTO' : (diferenca < -0.01 ? 'QUEDA' : 'ESTÁVEL');
+  return { progAnt: anterior, progAtual: atual, status, pct, diferenca };
+}
+
+function _inadDadosFilial(lj) {
+  const progresso = getD60Atual(lj) || 0;
+  const juridico  = (juridicoData[lj] || []).reduce((s,t) => s + (t.valor||0), 0);
+  const total     = progresso + juridico;
+  return { lj, progresso, juridico, total, tendencia: _inadTendencia(lj) };
+}
+
+// % do total da empresa é sempre relativo à mesma base de filiais (com venda direta),
+// usando o mesmo total (progresso+jurídico) de cada uma.
+function _inadTotalEmpresa() {
+  return BASE_REGIONAIS.filter(b => !FILIAIS_SEM_VENDA.has(b.lj))
+    .reduce((s,b) => s + _inadDadosFilial(b.lj).total, 0);
+}
+
+function _inadEscopoLjs() {
+  const ljsComDados = new Set(Object.keys(vencidosData).map(Number));
+  return BASE_REGIONAIS.filter(b => {
+    if (FILIAIS_SEM_VENDA.has(b.lj))                           return false;
+    if (!ljsComDados.has(b.lj))                                 return false;
+    if (inadFiltroRegionais.size && !inadFiltroRegionais.has(b.regional)) return false;
+    if (inadFiltroFiliais.size   && !inadFiltroFiliais.has(b.lj))         return false;
+    return true;
+  }).map(b => b.lj);
+}
+
+function _inadTendenciaBadge(t) {
+  const map = {
+    AUMENTO:   { cor:'#EF4444', icon:'▲', label:'Aumento' },
+    QUEDA:     { cor:'#22C55E', icon:'▼', label:'Queda'   },
+    'ESTÁVEL': { cor:'#EAB308', icon:'●', label:'Estável' },
+  };
+  const m = map[t.status] || { cor:'#9CA3AF', icon:'—', label: t.status || '—' };
+  const pctTxt = t.pct ? ' ' + (t.pct * 100).toFixed(1) + '%' : '';
+  return '<span style="color:' + m.cor + ';font-weight:700">' + m.icon + ' ' + m.label + pctTxt + '</span>';
+}
+
+function renderInadimplencia() {
+  const cta     = document.getElementById('inad-cta');
+  const content = document.getElementById('inad-content');
+  if (!Object.keys(vencidosData).length) {
+    if (cta)     cta.style.display = '';
+    if (content) content.style.display = 'none';
+    return;
+  }
+  if (cta)     cta.style.display = 'none';
+  if (content) content.style.display = '';
+
+  const infoEl = document.getElementById('inad-semana-info');
+  if (infoEl) infoEl.textContent = semanaAtual ? '📅 Semana de referência: ' + formatarData(semanaAtual) : '';
+
+  _inadAtualizarBadgeFiltros();
+  const ljs = _inadEscopoLjs();
+  _inadRenderIndice(ljs);
+  _inadRenderRanking(ljs);
+  _inadRenderPlano(ljs);
+  _inadRenderDevedores(ljs);
+  _inadRenderTabela(ljs);
+}
+
+function _inadRenderIndice(ljs) {
+  const el = document.getElementById('inad-indice');
+  if (!el) return;
+  if (!ljs.length) { el.innerHTML = '<div style="padding:20px;text-align:center;color:var(--texto-mut)">Nenhuma filial neste filtro.</div>'; return; }
+
+  const dados     = ljs.map(lj => _inadDadosFilial(lj)).filter(Boolean);
+  const progresso = dados.reduce((s,d) => s + d.progresso, 0);
+  const juridico  = dados.reduce((s,d) => s + d.juridico, 0);
+  const total     = progresso + juridico;
+  const totalEmpresa   = _inadTotalEmpresa();
+  const pctTotalEmpresa = totalEmpresa > 0 ? (total / totalEmpresa * 100) : null;
+
+  const fatTotal = ljs.reduce((s,lj) => s + (inadFaturamento[lj] || 0), 0);
+  const temFat   = ljs.some(lj => inadFaturamento[lj] > 0);
+  const pctEndiv = (temFat && fatTotal > 0) ? (total / fatTotal * 100) : null;
+
+  let tendHtml = '—';
+  if (ljs.length === 1) {
+    tendHtml = dados[0].tendencia ? _inadTendenciaBadge(dados[0].tendencia) : '—';
+  } else {
+    const comStatus = dados.filter(d => d.tendencia);
+    if (comStatus.length) {
+      const aumento = comStatus.filter(d => d.tendencia.status === 'AUMENTO').length;
+      const queda   = comStatus.filter(d => d.tendencia.status === 'QUEDA').length;
+      tendHtml = '<span style="font-size:12px">' + aumento + ' em alta · ' + queda + ' em queda · ' + (comStatus.length - aumento - queda) + ' estáveis</span>';
+    }
+  }
+
+  el.innerHTML = '<div class="inad-kpi-grid">' +
+    '<div class="inad-kpi-card"><div class="label">Vencido (Progresso)</div><div class="val">' + formatMoeda(progresso) + '</div></div>' +
+    '<div class="inad-kpi-card"><div class="label">Jurídico</div><div class="val">' + formatMoeda(juridico) + '</div><div class="sub">' + (total > 0 ? (juridico/total*100).toFixed(1) + '% do total' : '') + '</div></div>' +
+    '<div class="inad-kpi-card"><div class="label">Total Geral</div><div class="val">' + formatMoeda(total) + '</div></div>' +
+    '<div class="inad-kpi-card"><div class="label">% do Total da Empresa</div><div class="val">' + (pctTotalEmpresa !== null ? pctTotalEmpresa.toFixed(2) + '%' : '—') + '</div></div>' +
+    '<div class="inad-kpi-card"><div class="label">Tendência (semana)</div><div class="val" style="font-size:13px">' + tendHtml + '</div></div>' +
+    '<div class="inad-kpi-card"><div class="label">% Endividamento</div><div class="val">' + (pctEndiv !== null ? pctEndiv.toFixed(2) + '%' : '—') + '</div>' + (!temFat ? '<div class="sub">Envie o faturamento</div>' : '') + '</div>' +
+    '</div>';
+}
+
+function _inadRenderRanking(ljs) {
+  const el = document.getElementById('inad-ranking-list');
+  if (!el) return;
+  const dados = ljs.map(lj => ({ lj, b: BASE_REGIONAIS.find(x => x.lj === lj), d: _inadDadosFilial(lj) }))
+    .filter(x => x.d)
+    .sort((a,b) => b.d.total - a.d.total);
+  if (!dados.length) { el.innerHTML = '<div style="padding:12px;color:var(--texto-mut);font-size:12px">Sem dados.</div>'; return; }
+  const maxVal = Math.max(...dados.map(x => x.d.total), 1);
+  el.innerHTML = dados.map(x => {
+    const cor = x.d.tendencia ? ({ AUMENTO:'#EF4444', QUEDA:'#22C55E' }[x.d.tendencia.status] || '#64748B') : '#64748B';
+    return '<div class="evol-bar-row">' +
+      '<div class="nome"><b>' + (x.b ? x.b.lj + ' — ' + x.b.loja : 'LJ' + x.lj) + '</b></div>' +
+      '<div class="evol-bar-track"><div class="evol-bar-fill" style="width:' + (x.d.total/maxVal*100).toFixed(1) + '%;background:' + cor + '"></div></div>' +
+      '<div class="val">' + formatMoeda(x.d.total) + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+// Plano de cobrança e negociação: pontos de atenção gerados a partir dos dados
+// (não é anotação manual) — responde "onde atuar e como".
+function _inadRenderPlano(ljs) {
+  const el = document.getElementById('inad-plano');
+  if (!el) return;
+  if (!ljs.length) { el.innerHTML = ''; return; }
+
+  const titulosEscopo  = _inadTitulosFlat().filter(t => ljs.includes(t.lj));
+  const juridicoEscopo = _inadJuridicoFlat().filter(t => ljs.includes(t.lj));
+  const totalProgresso = titulosEscopo.reduce((s,t) => s + t.valor, 0);
+  const totalJuridico  = juridicoEscopo.reduce((s,t) => s + t.valor, 0);
+  const totalGeral     = totalProgresso + totalJuridico;
+  const itens = [];
+
+  // 1) Concentração nos maiores devedores
+  const porCliente = {};
+  titulosEscopo.forEach(t => {
+    const k = t.lj + '|' + (t.cliente||'').trim().toUpperCase();
+    if (!porCliente[k]) porCliente[k] = { cliente: t.cliente, codCliente: t.codCliente, valor: 0 };
+    porCliente[k].valor += t.valor;
+  });
+  const topDevedores = Object.values(porCliente).sort((a,b) => b.valor - a.valor).slice(0,3);
+  const somaTop3 = topDevedores.reduce((s,d) => s + d.valor, 0);
+  if (topDevedores.length && totalProgresso > 0) {
+    const pct = (somaTop3/totalProgresso*100).toFixed(0);
+    itens.push('Priorizar contato com os <b>' + topDevedores.length + ' maiores devedores</b> (' +
+      topDevedores.map(d => comCodigo(d.codCliente, d.cliente)).join(', ') + ') — concentram <b>' + pct + '%</b> do valor em aberto (' + formatMoeda(somaTop3) + ').');
+  }
+
+  // 2) Risco de virar jurídico: títulos já muito vencidos mas ainda não judicializados
+  const LIMIAR_RISCO = 150;
+  const riscoJuridico = titulosEscopo.filter(t => t.atraso >= LIMIAR_RISCO);
+  if (riscoJuridico.length) {
+    const soma = riscoJuridico.reduce((s,t) => s + t.valor, 0);
+    itens.push('<b>' + riscoJuridico.length + ' título(s)</b> somando ' + formatMoeda(soma) + ' já passam de ' + LIMIAR_RISCO +
+      ' dias vencidos e ainda não foram para jurídico — negociar agora reduz o risco de virarem perda judicial.');
+  }
+
+  // 3) Peso do jurídico no total
+  if (totalGeral > 0 && (totalJuridico/totalGeral) >= 0.2) {
+    itens.push('O jurídico já representa <b>' + (totalJuridico/totalGeral*100).toFixed(0) + '%</b> do total em aberto (' + formatMoeda(totalJuridico) +
+      ') — intensificar a cobrança amigável evita que mais títulos sigam esse caminho.');
+  }
+
+  // 4) Filiais em tendência de aumento
+  const emAumento = ljs.map(lj => ({ lj, b: BASE_REGIONAIS.find(x => x.lj === lj), t: _inadTendencia(lj) }))
+    .filter(x => x.t && x.t.status === 'AUMENTO')
+    .sort((a,b) => b.t.pct - a.t.pct);
+  if (emAumento.length) {
+    const lista = emAumento.slice(0,5).map(x => (x.b ? x.b.loja : 'LJ'+x.lj) + ' (+' + (x.t.pct*100).toFixed(1) + '%)').join(', ');
+    itens.push('<b>' + emAumento.length + ' filial(is)</b> em tendência de aumento na última semana: ' + lista + (emAumento.length > 5 ? '…' : '') + ' — acompanhar de perto.');
+  }
+
+  // 5) % endividamento elevado (quando o faturamento foi informado)
+  const fatTotal = ljs.reduce((s,lj) => s + (inadFaturamento[lj] || 0), 0);
+  if (fatTotal > 0) {
+    const pctEndiv = totalGeral/fatTotal*100;
+    if (pctEndiv >= 15) {
+      itens.push('Endividamento de <b>' + pctEndiv.toFixed(1) + '%</b> sobre o faturamento — nível elevado, atenção à capacidade de pagamento da carteira.');
+    }
+  }
+
+  if (!itens.length) {
+    el.innerHTML = '<div class="inad-plano-box"><div style="font-size:12px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">🎯 Plano de Cobrança e Negociação</div>' +
+      '<div style="font-size:12px;color:var(--texto-mut)">Sem pontos de atenção identificados para este filtro.</div></div>';
+    return;
+  }
+
+  el.innerHTML = '<div class="inad-plano-box">' +
+    '<div style="font-size:12px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">🎯 Plano de Cobrança e Negociação</div>' +
+    itens.map((txt,i) => '<div class="inad-plano-item"><div class="num">' + (i+1) + '</div><div>' + txt + '</div></div>').join('') +
+    '</div>';
+}
+
+function _inadRenderDevedores(ljs) {
+  const tbody = document.getElementById('inad-devedores-tbody');
+  if (!tbody) return;
+  const titulosEscopo = [..._inadTitulosFlat().filter(t => ljs.includes(t.lj)), ..._inadJuridicoFlat().filter(t => ljs.includes(t.lj))];
+  const porCliente = {};
+  titulosEscopo.forEach(t => {
+    const k = t.lj + '|' + (t.cliente||'').trim().toUpperCase();
+    if (!porCliente[k]) porCliente[k] = { lj: t.lj, cliente: t.cliente, codCliente: t.codCliente, valor: 0, qtd: 0 };
+    porCliente[k].valor += t.valor;
+    porCliente[k].qtd++;
+  });
+  _inadDevedoresRows = Object.values(porCliente).sort((a,b) => b.valor - a.valor).slice(0,15);
+  tbody.innerHTML = _inadDevedoresRows.map((d,i) => {
+    const b = BASE_REGIONAIS.find(x => x.lj === d.lj);
+    return '<tr style="cursor:pointer" onclick="_inadMostrarDetalheCliente(' + i + ')">' +
+      '<td style="padding:7px 12px;color:var(--texto)">' + comCodigo(d.codCliente, d.cliente) + '</td>' +
+      '<td style="padding:7px 12px;color:var(--texto-sec)">' + (b ? b.loja : 'LJ'+d.lj) + '</td>' +
+      '<td style="padding:7px 12px;text-align:right">' + d.qtd + '</td>' +
+      '<td style="padding:7px 12px;text-align:right;font-weight:700">' + formatMoeda(d.valor) + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function _inadMostrarDetalheCliente(idx) {
+  const row = _inadDevedoresRows[idx];
+  if (!row) return;
+  const relacionados = [..._inadTitulosFlat().map(t => ({...t, jurid:false})), ..._inadJuridicoFlat().map(t => ({...t, jurid:true}))]
+    .filter(t => t.lj === row.lj && (t.cliente||'').trim().toUpperCase() === (row.cliente||'').trim().toUpperCase())
+    .sort((a,b) => b.atraso - a.atraso);
+  const total = relacionados.reduce((s,t) => s + t.valor, 0);
+  const box = document.getElementById('inad-modal-box');
+  if (!box) return;
+  box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:12px">' +
+    '<div><div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--texto-ter)">Detalhe do devedor</div>' +
+    '<div style="font-size:17px;font-weight:800;color:var(--accent-text)">' + comCodigo(row.codCliente, row.cliente) + '</div>' +
+    '<div style="font-size:11px;color:var(--texto-mut)">' + relacionados.length + ' título(s)</div></div>' +
+    '<button class="btn-limpar" style="width:auto;padding:4px 10px" onclick="_inadFecharModal()">✕</button></div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+    '<thead><tr style="background:var(--azul);color:#fff;font-size:10px;text-transform:uppercase">' +
+    '<th style="padding:7px 10px;text-align:left">Título/NF</th><th style="padding:7px 10px;text-align:right">Vencto</th>' +
+    '<th style="padding:7px 10px;text-align:right">Dias</th><th style="padding:7px 10px;text-align:center">Situação</th>' +
+    '<th style="padding:7px 10px;text-align:right">Valor</th></tr></thead><tbody>' +
+    relacionados.map(t => '<tr>' +
+      '<td style="padding:6px 10px;color:var(--texto)">' + ([t.titulo,t.nf].filter(Boolean).join('/') || '—') + '</td>' +
+      '<td style="padding:6px 10px;text-align:right;color:var(--texto-sec)">' + formatarData(t.vencto) + '</td>' +
+      '<td style="padding:6px 10px;text-align:right">' + t.atraso + 'd</td>' +
+      '<td style="padding:6px 10px;text-align:center">' + (t.jurid ? '<span style="color:#EF4444;font-weight:700">Jurídico</span>' : 'Normal') + '</td>' +
+      '<td style="padding:6px 10px;text-align:right;font-weight:700">' + formatMoeda(t.valor||0) + '</td></tr>').join('') +
+    '</tbody><tfoot><tr style="font-weight:700;background:var(--bg-input)"><td colspan="4" style="padding:7px 10px;text-align:right">TOTAL</td>' +
+    '<td style="padding:7px 10px;text-align:right">' + formatMoeda(total) + '</td></tr></tfoot></table>';
+  document.getElementById('inad-modal-overlay').style.display = 'flex';
+}
+
+function _inadFecharModal() {
+  const ov = document.getElementById('inad-modal-overlay');
+  if (ov) ov.style.display = 'none';
+}
+
+function inadSortBy(col) {
+  if (_inadSortState.col === col) _inadSortState.dir = _inadSortState.dir === 'asc' ? 'desc' : 'asc';
+  else { _inadSortState.col = col; _inadSortState.dir = ['valor','atraso'].includes(col) ? 'desc' : 'asc'; }
+  renderInadimplencia();
+}
+
+function _inadSort(items) {
+  const { col, dir } = _inadSortState;
+  const mult = dir === 'asc' ? 1 : -1;
+  return [...items].sort((a,b) => {
+    let va, vb;
+    switch(col) {
+      case 'filial':  va = a.base?.loja || ''; vb = b.base?.loja || ''; break;
+      case 'cliente': va = (a.cliente||'').trim(); vb = (b.cliente||'').trim(); break;
+      case 'vencto':  va = a.vencto || ''; vb = b.vencto || ''; break;
+      case 'atraso':  va = a.atraso || 0; vb = b.atraso || 0; break;
+      case 'valor':   va = a.valor || 0; vb = b.valor || 0; break;
+      default:        va = 0; vb = 0;
+    }
+    if (typeof va === 'string') return mult * va.localeCompare(vb, 'pt-BR');
+    return mult * (va - vb);
+  });
+}
+
+function _inadRenderTabela(ljs) {
+  const tbody = document.getElementById('inad-tbody');
+  const empty = document.getElementById('inad-empty');
+  if (!tbody) return;
+  const todos = [..._inadTitulosFlat().map(t => ({...t, jurid:false})), ..._inadJuridicoFlat().map(t => ({...t, jurid:true}))]
+    .filter(t => ljs.includes(t.lj))
+    .map(t => ({ ...t, base: BASE_REGIONAIS.find(b => b.lj === t.lj) }));
+  _inadRenderedRows = _inadSort(todos);
+  if (empty) empty.style.display = _inadRenderedRows.length ? 'none' : 'block';
+  tbody.innerHTML = _inadRenderedRows.map(t =>
+    '<tr>' +
+    '<td style="padding:7px 12px;color:var(--texto)">' + (t.base ? t.base.loja : 'LJ'+t.lj) + '</td>' +
+    '<td style="padding:7px 12px;color:var(--texto-sec)">' + comCodigo(t.codCliente, t.cliente) + '</td>' +
+    '<td style="padding:7px 12px;color:var(--texto-mut)">' + ([t.titulo,t.nf].filter(Boolean).join('/') || '—') + '</td>' +
+    '<td style="padding:7px 12px;text-align:right;color:var(--texto-sec)">' + formatarData(t.vencto) + '</td>' +
+    '<td style="padding:7px 12px;text-align:right">' + t.atraso + 'd</td>' +
+    '<td style="padding:7px 12px;text-align:center">' + (t.jurid ? '<span style="color:#EF4444;font-weight:700;font-size:10px">JURÍDICO</span>' : '<span style="color:var(--texto-mut);font-size:10px">NORMAL</span>') + '</td>' +
+    '<td style="padding:7px 12px;text-align:right;font-weight:700">' + formatMoeda(t.valor||0) + '</td>' +
+    '</tr>').join('');
+  document.querySelectorAll('#tab-inad .sort-th .sort-ico').forEach(ic => ic.textContent = '');
+  const th = document.querySelector('#tab-inad .sort-th[data-col="' + _inadSortState.col + '"] .sort-ico');
+  if (th) th.textContent = _inadSortState.dir === 'asc' ? ' ▲' : ' ▼';
+}
+
+function _inadBuildFiltrosPanel() {
+  const ljsComDados = new Set(Object.keys(vencidosData).map(Number));
+  const basesComDados = BASE_REGIONAIS.filter(b => !FILIAIS_SEM_VENDA.has(b.lj) && ljsComDados.has(b.lj));
+
+  const regionais = [...new Set(basesComDados.map(b => b.regional))].sort();
+  const regList = document.getElementById('inad-regional-list');
+  if (regList) regList.innerHTML = regionais.map(r =>
+    '<label style="display:flex;align-items:center;gap:6px;padding:3px 0;font-size:12px;cursor:pointer">' +
+    '<input type="checkbox" ' + (inadFiltroRegionais.has(r) ? 'checked' : '') + ' onchange="inadToggleRegional(\'' + r.replace(/'/g,"\\'") + '\')"> ' + r +
+    '</label>').join('');
+
+  const filList = document.getElementById('inad-filial-list');
+  if (filList) filList.innerHTML = [...basesComDados].sort((a,b) => a.loja.localeCompare(b.loja)).map(b =>
+    '<label style="display:flex;align-items:center;gap:6px;padding:3px 0;font-size:12px;cursor:pointer">' +
+    '<input type="checkbox" ' + (inadFiltroFiliais.has(b.lj) ? 'checked' : '') + ' onchange="inadToggleFilial(' + b.lj + ')"> ' + b.lj + ' — ' + b.loja +
+    '</label>').join('');
+}
+
+function inadToggleFiltrosPanel() {
+  const p = document.getElementById('inad-filtros-panel');
+  if (!p) return;
+  const abrindo = (p.style.display === 'none' || !p.style.display);
+  if (abrindo) _inadBuildFiltrosPanel();
+  p.style.display = abrindo ? 'block' : 'none';
+}
+
+function inadToggleRegional(nome) {
+  if (inadFiltroRegionais.has(nome)) inadFiltroRegionais.delete(nome); else inadFiltroRegionais.add(nome);
+  renderInadimplencia();
+}
+
+function inadToggleFilial(lj) {
+  lj = parseInt(lj);
+  if (inadFiltroFiliais.has(lj)) inadFiltroFiliais.delete(lj); else inadFiltroFiliais.add(lj);
+  renderInadimplencia();
+}
+
+function limparFiltrosInad() {
+  inadFiltroRegionais = new Set();
+  inadFiltroFiliais   = new Set();
+  _inadBuildFiltrosPanel();
+  renderInadimplencia();
+}
+
+function _inadAtualizarBadgeFiltros() {
+  const badge = document.getElementById('inad-filtros-badge');
+  if (!badge) return;
+  const n = inadFiltroRegionais.size + inadFiltroFiliais.size;
+  badge.textContent   = n;
+  badge.style.display = n ? 'inline-block' : 'none';
+}
+
+function exportarInadimplenciaXLS() {
+  const ljs = _inadEscopoLjs();
+  if (!ljs.length) { toast('Sem dados para exportar.'); return; }
+  const linhas = _inadSort(
+    [..._inadTitulosFlat().map(t => ({...t, jurid:false})), ..._inadJuridicoFlat().map(t => ({...t, jurid:true}))]
+      .filter(t => ljs.includes(t.lj))
+      .map(t => ({ ...t, base: BASE_REGIONAIS.find(b => b.lj === t.lj) }))
+  );
+  if (!linhas.length) { toast('Sem dados para exportar.'); return; }
+  const header = ['Filial','Cliente','Título','NF','Vencimento','Dias Vencido','Situação','Valor'];
+  const rows = linhas.map(t => [
+    t.base ? t.base.loja : 'LJ'+t.lj, comCodigo(t.codCliente, t.cliente), t.titulo||'', t.nf||'', t.vencto||'',
+    t.atraso, t.jurid ? 'Jurídico' : 'Normal', t.valor||0,
+  ]);
+  const total = linhas.reduce((s,t) => s + (t.valor||0), 0);
+  rows.push(new Array(header.length - 1).fill('').concat([total]));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([['INADIMPLÊNCIA DA FILIAL — AGROQUIMA'], ['Semana de referência: ' + formatarData(semanaAtual)], [], header, ...rows]);
+  XLSX.utils.book_append_sheet(wb, ws, 'Inadimplencia');
+  XLSX.writeFile(wb, 'D60_InadimplenciaFilial_' + hoje() + '.xlsx');
+  toast('✅ XLS exportado!');
+}
+
+async function exportarInadimplenciaPNG() {
+  if (!Object.keys(vencidosData).length) { toast('Sem dados para exportar.'); return; }
+  const el = document.getElementById('inad-export-area');
+  if (!el) return;
+  try {
+    const canvas = await html2canvas(el, { backgroundColor: getComputedStyle(document.body).backgroundColor || '#0A1628', scale: 2 });
+    await _downloadPNG(canvas, 'D60_InadimplenciaFilial_' + hoje() + '.png');
     toast('✅ PNG exportado!');
   } catch(e) {
     toast('Erro ao gerar imagem: ' + e.message);
@@ -5237,6 +5863,7 @@ function excluirSemanaHist(semana) {
       const jaCarregado = content && getComputedStyle(content).display !== 'none';
       return document.getElementById(jaCarregado ? 'prov-file-input-2' : 'prov-file-input');
     }
+    if (abaAtiva.id === 'tab-inad') return document.getElementById('inad-fat-input');
     return null;
   }
 

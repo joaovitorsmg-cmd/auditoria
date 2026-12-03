@@ -1844,6 +1844,8 @@ tr.tr-na td{color:var(--text3);font-style:italic;}
 #mod-switcher{position:fixed;top:10px;right:16px;z-index:9999;display:flex;gap:6px;}
 #mod-switcher button{padding:5px 14px;border:1px solid var(--border2);border-radius:6px;background:var(--bg2);color:var(--text2);font-size:11px;font-weight:700;letter-spacing:.4px;cursor:pointer;transition:.15s;white-space:nowrap;}
 #mod-switcher button.ativo{background:var(--accent);color:#fff;border-color:var(--accent);}
+#bd-chip-copia.ativo{background:var(--accent);color:#fff;border-color:var(--accent);}
+#ped-chip-copia-vend.ativo{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:#fff;}
 .topbar,#ped-topo{padding-right:300px !important;}
 @media(max-width:768px){
   #mod-switcher{top:6px;right:8px;gap:4px;}
@@ -2826,7 +2828,7 @@ tr.tr-na td{color:var(--text3);font-style:italic;}
 
 <!-- TOPO -->
 <div id="ped-topo">
-  <div class="logo">
+  <div class="logo" onclick="PED_logoClick()" style="cursor:pointer;" title="">
     <div class="logo-box" style="overflow:hidden;">
       <img id="ped-topo-logo-img" style="width:100%;height:100%;object-fit:cover;" alt="AGROQUIMA">
     </div>
@@ -2908,6 +2910,7 @@ tr.tr-na td{color:var(--text3);font-style:italic;}
           <div class="tab-acoes">
             <button class="btn-exp small" onclick="PED_expandirTodos('ped-tb-ped')">Expandir todos</button>
             <button class="btn-exp small" onclick="PED_recolherTodos('ped-tb-ped')">Recolher todos</button>
+            <button class="btn-exp small" id="ped-chip-copia-vend" onclick="PED_toggleCopiaVend()" title="Mostrar só vendedores com pendência de Pedido Cópia, e só os itens de cópia ao detalhar">📋 Só Pedido Cópia</button>
             <button class="btn-exp primary" onclick="PED_expConferencia('pedidos')" title="Planilha organizada para o supervisor — resumo + pendências">📋 Conferência (Supervisor)</button>
             <button class="btn-exp" onclick="PED_expPNG('ped-wrap-ped')">PNG</button>
             <button class="btn-exp" onclick="PED_expPDF('ped-wrap-ped','pedidos')">PDF</button>
@@ -3322,6 +3325,53 @@ tr.tr-na td{color:var(--text3);font-style:italic;}
         <div class="gc-nota" style="margin-top:8px;display:block">O painel detecta o tipo de cada arquivo automaticamente pelo nome e pelo conteúdo. Se um arquivo não for reconhecido, verifique se o nome contém a palavra-chave (pedido, canhoto, copia, sementes).</div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ABA OCULTA: BASE DE DADOS (5 cliques na logo) -->
+  <div id="ped-aba-8" class="hidden">
+    <div class="tab-wrap">
+      <div class="tab-top">
+        <span class="tab-titulo">🔒 Base de Dados — Todos os Pedidos e Canhotos</span>
+      </div>
+      <div class="gc-nota" style="margin:0 0 12px;display:block">
+        Lista completa (um registro por pedido / por canhoto), com o status que a regra automática calculou. A busca pesquisa por nº do pedido, NT fiscal, cliente (código e nome) e data, todos de uma vez — basta começar a digitar. Use <b>Marcar assinado</b>/<b>Marcar não assinado</b> para forçar um status manualmente — o ajuste tem prioridade sobre a regra e atualiza automaticamente todas as outras abas (ranking, score, diagnóstico e exportações). <b>↺ Auto</b> remove o ajuste e volta ao cálculo automático. <b>📋 Só Pedido Cópia</b> filtra só os registros com cópia registrada (que a regra sempre força como Não assinado). Registros de escritório de filial (ESC.*) não entram aqui pois nunca contam em nenhuma apuração.
+      </div>
+      <div class="table-header" style="margin-bottom:10px;">
+        <div class="table-actions">
+          <select class="select-sm" id="bd-sel-tipo" onchange="PED_renderBaseDados()">
+            <option value="pedidos">📋 Pedidos</option>
+            <option value="canhotos">📄 Canhotos</option>
+          </select>
+          <select class="select-sm" id="bd-sel-status" onchange="PED_bdFiltrar()">
+            <option value="">Todos os status</option>
+            <option value="ASSINADO">Assinado</option>
+            <option value="PENDENTE">Não assinado</option>
+          </select>
+          <button class="btn-sm" id="bd-chip-copia" onclick="PED_bdToggleCopia()" title="Mostrar só os que têm cópia registrada (Pedido_Copia.xls)">📋 Só Pedido Cópia</button>
+          <input class="search-box" id="bd-busca" placeholder="Buscar nº pedido, NT fiscal, cód./nome do cliente ou data..." oninput="PED_bdFiltrar()">
+        </div>
+      </div>
+      <div id="bd-resumo" style="font-size:12px;color:var(--c3);margin-bottom:8px;"></div>
+      <div style="overflow-x:auto;">
+        <table id="bd-tabela">
+          <thead><tr>
+            <th>Nº Pedido / NT</th>
+            <th>Vendedor</th>
+            <th>Cliente</th>
+            <th>Semente</th>
+            <th>NT Fiscal</th>
+            <th>CFOP</th>
+            <th>Data</th>
+            <th>Cópia</th>
+            <th>Status</th>
+            <th>Origem</th>
+            <th>Ação</th>
+          </tr></thead>
+          <tbody id="bd-body"></tbody>
+        </table>
+      </div>
+      <div id="bd-aviso-limite" style="text-align:center;color:var(--c3);font-size:12px;padding:10px;"></div>
     </div>
   </div>
 
@@ -9138,11 +9188,25 @@ function PED_agruparPedidos(){
     }else{
       status=naoNA.some(x=>x.st==='PENDENTE')?'PENDENTE':'ASSINADO';
     }
-    out.push({num:g.num,status,repr:linhaRepr,linhaRepr,isSem,naMotivo});
+    // Ajuste manual (aba oculta de Base de Dados) sempre tem prioridade sobre a regra
+    // automática — é o que permite ao auditor corrigir um caso que a regra classificou
+    // errado e isso se refletir em TODO o painel (ranking, score, diagnóstico, exports),
+    // já que toda agregação de pedido passa por esta função.
+    const ovPed=APP_PED.statusOverride?.pedido?.[g.num];
+    let overridden=false;
+    if(ovPed==='ASSINADO'||ovPed==='PENDENTE'){ status=ovPed; overridden=true; }
+    out.push({num:g.num,status,repr:linhaRepr,linhaRepr,isSem,naMotivo,overridden});
   });
   return out;
 }
 function PED_stNota(row){
+  // Ajuste manual por Nº da Nota Fiscal tem prioridade — mesma lógica do pedido acima.
+  // Chave igual à usada na Base de Dados (PED_bdListaCanhotos): quando falta NT Fiscal,
+  // cai no mesmo fallback "sem-nf-<num pedido>" — senão o ajuste salvo nunca seria achado.
+  const nf=String(row['NT FISCAL']||row['NT_FISCAL']||'').trim();
+  const chaveCan=nf||('sem-nf-'+row._num);
+  const ovCan=APP_PED.statusOverride?.canhoto?.[chaveCan];
+  if(ovCan==='ASSINADO'||ovCan==='PENDENTE') return ovCan;
   const tipo=String(row['TIPO PEDIDO']||'').trim();
   const cfop=PED_exCfop(row['CFOP']||'');
   if(CFOP_NAO_C.has(cfop)) return 'ASSINADO';
@@ -9155,7 +9219,7 @@ function PED_stNota(row){
 // ============================================================
 // ESTADO
 // ============================================================
-let APP_PED={pedidos:[],canhoto:[],semIds:new Set(),copiaIds:new Set(),semValor:{},semFilial:null,filialManual:null,filialIncerta:false,fi:null,periodo:''};
+let APP_PED={pedidos:[],canhoto:[],semIds:new Set(),copiaIds:new Set(),semValor:{},semFilial:null,filialManual:null,filialIncerta:false,fi:null,periodo:'',statusOverride:{pedido:{},canhoto:{}}};
 let _charts={}; // referências aos gráficos Chart.js para destruir antes de recriar
 
 // ============================================================
@@ -9229,7 +9293,9 @@ async function PED_handleFiles(files){
   // Resetar dados antes de carregar novo conjunto (evita misturar importações)
   Object.values(_charts).forEach(c=>{try{c.destroy();}catch(e){}});
   _charts={};
-  APP_PED={pedidos:[],canhoto:[],semIds:new Set(),copiaIds:new Set(),semValor:{},semFilial:null,filialManual:null,filialIncerta:false,fi:null,periodo:''};
+  APP_PED={pedidos:[],canhoto:[],semIds:new Set(),copiaIds:new Set(),semValor:{},semFilial:null,filialManual:null,filialIncerta:false,fi:null,periodo:'',statusOverride:{pedido:{},canhoto:{}}};
+  PED_soCopiaVend=false;
+  document.getElementById('ped-chip-copia-vend')?.classList.remove('ativo');
 
   // Ler todos os arquivos. A detecção inicial pelo nome serve só para enfileirar;
   // o tipo DEFINITIVO vem de PED_lerArq (que reconfirma pelas colunas do conteúdo).
@@ -9308,6 +9374,7 @@ function salvarPedidosImportados() {
       semValor: APP_PED.semValor, semFilial: APP_PED.semFilial,
       filialManual: APP_PED.filialManual, filialIncerta: APP_PED.filialIncerta,
       fi: APP_PED.fi, periodo: APP_PED.periodo,
+      statusOverride: APP_PED.statusOverride,
     }));
   } catch(e) { /* quota excedida ou indisponível — segue sem persistir */ }
 }
@@ -9333,6 +9400,7 @@ function restaurarPedidosImportados() {
     APP_PED.filialIncerta = !!s.filialIncerta;
     APP_PED.fi = s.fi || null;
     APP_PED.periodo = s.periodo || '';
+    APP_PED.statusOverride = s.statusOverride || {pedido:{},canhoto:{}};
 
     PED_renderTudo();
     const st = document.getElementById('ped-arq-status');
@@ -9371,7 +9439,7 @@ function _limparTelaLotes() {
 }
 
 function _limparTelaPedidos() {
-  APP_PED = { pedidos:[], canhoto:[], semIds:new Set(), copiaIds:new Set(), semValor:{}, semFilial:null, filialManual:null, filialIncerta:false, fi:null, periodo:'' };
+  APP_PED = { pedidos:[], canhoto:[], semIds:new Set(), copiaIds:new Set(), semValor:{}, semFilial:null, filialManual:null, filialIncerta:false, fi:null, periodo:'', statusOverride:{pedido:{},canhoto:{}} };
   const inputPed = document.getElementById('ped-fi'); if (inputPed) inputPed.value = '';
   const stPed = document.getElementById('ped-arq-status'); if (stPed) stPed.innerHTML = '';
   const diagPainel = document.getElementById('ped-import-diag'); if (diagPainel) diagPainel.innerHTML = '';
@@ -9660,6 +9728,8 @@ function PED_renderTudo(){
 
   document.getElementById('ped-topo-titulo').textContent='CONFERÊNCIA — '+(APP_PED.fi?.loja||'');
   document.getElementById('ped-topo-sub').textContent=APP_PED.periodo?'Período: '+APP_PED.periodo:'';
+
+  if(typeof _aba!=='undefined'&&_aba===8) PED_renderBaseDados();
 }
 
 // ============================================================
@@ -9874,27 +9944,47 @@ function PED_renderRankings(pedVend,canMes){
 // ============================================================
 // TABELAS DETALHADAS
 // ============================================================
+// Filtro "Só Pedido Cópia" da aba visível Pedido/Vendedor (tab 1). Diferente do filtro
+// homônimo na Base de Dados oculta (que é por registro individual), aqui a tabela é
+// agregada por vendedor — então o filtro restringe os vendedores exibidos aos que têm
+// ao menos uma pendência de cópia, e ao Detalhar mostra só os itens de cópia daquele
+// vendedor (não mexe em Conferidos/Assinados/% — esses continuam refletindo o total real).
+let PED_soCopiaVend=false;
+function PED_toggleCopiaVend(){
+  PED_soCopiaVend=!PED_soCopiaVend;
+  document.getElementById('ped-chip-copia-vend')?.classList.toggle('ativo',PED_soCopiaVend);
+  PED_renderTudo();
+}
+
 function PED_renderPedidos(dados,tC,tA,tP,tSP){
   // Alerta sementes
   const al=document.getElementById('ped-alerta-ped');
   if(tSP>0){al.className='alerta-box verm';al.innerHTML=`<span class="alerta-icon">⚠️</span>${tSP} pedido(s) de SEMENTES pendente(s) — zero tolerância.`;al.classList.remove('hidden');}
   else{al.className='alerta-box verde';al.innerHTML=`<span class="alerta-icon">✔</span>Nenhum pedido semente pendente.`;al.classList.remove('hidden');}
 
-  const sorted=[...dados].sort((a,b)=>PED_pct(a.ass,a.ass+a.pend)-PED_pct(b.ass,b.ass+b.pend));
+  const base=PED_soCopiaVend
+    ? dados.map(v=>({...v,dets:(v.dets||[]).filter(d=>d.copia),naoContab:[]})).filter(v=>v.dets.length>0)
+    : dados;
+
+  const sorted=[...base].sort((a,b)=>PED_pct(a.ass,a.ass+a.pend)-PED_pct(b.ass,b.ass+b.pend));
   PED_renderTabela('ped-body-ped',sorted,'ped',8,
     (v,i,rid)=>{
       const t=v.ass+v.pend; const p=PED_pct(v.ass,t); const c=PED_corP(p);
+      const pendCel=PED_soCopiaVend
+        ? `${v.dets.length}<span class="tag-copia" title="Pendências de Pedido Cópia">📋 cópia</span>`
+        : `${v.pend}${v.semPend>0?`<span class="tag-sem">🌱 ${v.semPend}</span>`:''}`;
       return `<tr>
         <td><button class="btn-det" onclick="PED_toggleDet('${rid}')">▶ Detalhar</button></td>
         <td>${PED_nomeLimpo(v.vend)}</td>
         <td>${t}</td><td>${v.ass}</td>
-        <td>${v.pend}${v.semPend>0?`<span class="tag-sem">🌱 ${v.semPend}</span>`:''}</td>
+        <td>${pendCel}</td>
         <td><span class="badge b${c[0]}">${PED_fp(p)}</span></td>
         <td>${v.semPend>0?`<span class="badge br">${v.semPend}</span>`:'<span class="badge bg">0</span>'}</td>
         <td style="font-size:11px;color:var(--c3)">${APP_PED.periodo}</td>
       </tr>`;
     },
-    (dados)=>{const tT=dados.reduce((s,v)=>s+v.ass+v.pend,0);const tA=dados.reduce((s,v)=>s+v.ass,0);const tP=dados.reduce((s,v)=>s+v.pend,0);
+    (dadosTot)=>{const tT=dadosTot.reduce((s,v)=>s+v.ass+v.pend,0);const tA=dadosTot.reduce((s,v)=>s+v.ass,0);
+      const tP=PED_soCopiaVend?dadosTot.reduce((s,v)=>s+v.dets.length,0):dadosTot.reduce((s,v)=>s+v.pend,0);
       return `<tr class="tr-tot"><td></td><td>TOTAL</td><td>${tT}</td><td>${tA}</td><td>${tP}</td><td>${PED_fp(PED_pct(tA,tT))}</td><td></td><td></td></tr>`;},
     'ped-cxs-ped',['Nº Pedido','Tipo','NT Fiscal','CFOP','Semente']
   );
@@ -10188,7 +10278,7 @@ function PED_expConferencia(tipo){
     // Aba Pendências
     const p=[['CANHOTOS PENDENTES — '+(fi.loja||'')],['Período',APP_PED.periodo||'—'],[],['Vendedor','Nº Pedido','Cliente','Tipo','NT Fiscal','CFOP','Cópia?','Data Emissão NF']];
     let tem=false;
-    cv.forEach(v=>v.dets.forEach(d=>{tem=true;p.push([PED_nomeLimpo(v.vend),d.ped,d.cliente||'',d.tipo,d.nf,d.cfop,d.copia?'SIM':'',d.dtEmissao||'']);}));
+    cv.forEach(v=>v.dets.forEach(d=>{tem=true;p.push([PED_nomeLimpo(v.vend),d.ped+(d.copia?' (Pedido Cópia)':''),d.cliente||'',d.tipo,d.nf,d.cfop,d.copia?'SIM':'',d.dtEmissao||'']);}));
     if(!tem) p.push(['— Nenhuma pendência —']);
     const ws2=XLSX.utils.aoa_to_sheet(p);
     ws2['!cols']=[{wch:28},{wch:14},{wch:30},{wch:22},{wch:12},{wch:10},{wch:9},{wch:16}];
@@ -10222,7 +10312,7 @@ function PED_expConferencia(tipo){
     // Aba Pendências (com valor)
     const p=[['SEMENTES PENDENTES — '+(fi.loja||'')],['Período',APP_PED.periodo||'—'],[],['Vendedor','Nº Pedido','Cliente','Tipo','NT Fiscal','CFOP','Cópia?','Valor (R$)','Data Emissão NF']];
     let tem=false;
-    risco.itens.forEach(i=>{tem=true;p.push([i.vend,i.ped,i.cliente||'',i.tipo,'','',i.copia?'SIM':'',i.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),i.dtEmissao||'']);});
+    risco.itens.forEach(i=>{tem=true;p.push([i.vend,i.ped+(i.copia?' (Pedido Cópia)':''),i.cliente||'',i.tipo,'','',i.copia?'SIM':'',i.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),i.dtEmissao||'']);});
     if(!tem) p.push(['— Nenhuma pendência de semente —']);
     const ws2=XLSX.utils.aoa_to_sheet(p);
     ws2['!cols']=[{wch:28},{wch:14},{wch:30},{wch:22},{wch:12},{wch:10},{wch:9},{wch:14},{wch:16}];
@@ -10252,7 +10342,7 @@ function PED_expConferencia(tipo){
   XLSX.utils.book_append_sheet(wb,ws1,'Resumo');
   const pend=[['RELAÇÃO DE PENDÊNCIAS — '+(fi.loja||'')],['Período',APP_PED.periodo||'—'],[],['Vendedor','Nº Pedido','Cliente','Tipo','NT Fiscal','CFOP','Semente?','Cópia?','Data Emissão NF']];
   let temPend=false;
-  pv.forEach(v=>v.dets.forEach(d=>{temPend=true;pend.push([PED_nomeLimpo(v.vend),d.ped,d.cliente||'',d.tipo,d.nf,d.cfop,d.sem?'SIM':'',d.copia?'SIM':'',d.dtEmissao||'']);}));
+  pv.forEach(v=>v.dets.forEach(d=>{temPend=true;pend.push([PED_nomeLimpo(v.vend),d.ped+(d.copia?' (Pedido Cópia)':''),d.cliente||'',d.tipo,d.nf,d.cfop,d.sem?'SIM':'',d.copia?'SIM':'',d.dtEmissao||'']);}));
   if(!temPend) pend.push(['— Nenhuma pendência —']);
   const ws2=XLSX.utils.aoa_to_sheet(pend);
   ws2['!cols']=[{wch:28},{wch:14},{wch:30},{wch:22},{wch:12},{wch:10},{wch:10},{wch:9},{wch:16}];
@@ -10345,7 +10435,7 @@ function PED_expPDF(wrId,tipo){
     corpo+=`<tr class="tot"><td>TOTAL</td><td>${tC}</td><td>${tA}</td><td>${tP}</td><td>${PED_fp(PED_pct(tA,tC))}</td></tr></table>`;
     if(risco.itens.length){
       corpo+=`<h2>Sementes Pendentes</h2><table><tr><th>Vendedor</th><th>Nº Pedido</th><th>Tipo</th><th>Cópia</th><th>Valor R$</th></tr>`;
-      risco.itens.forEach(i=>corpo+=`<tr><td>${i.vend}</td><td>${i.ped}</td><td>${i.tipo}</td><td>${i.copia?'SIM':'—'}</td><td class="pend">${i.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>`);
+      risco.itens.forEach(i=>corpo+=`<tr><td>${i.vend}</td><td>${i.ped}${i.copia?' <span style="color:#8590a8;font-size:9px;">(Pedido Cópia)</span>':''}</td><td>${i.tipo}</td><td>${i.copia?'SIM':'—'}</td><td class="pend">${i.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>`);
       corpo+=`</table>`;
     }
   }else{ // pedidos (padrão)
@@ -10364,7 +10454,7 @@ function PED_expPDF(wrId,tipo){
     const temPend=pv.some(v=>v.dets.length);
     if(temPend){
       corpo+=`<h2>Relação de Pendências</h2><table><tr><th>Vendedor</th><th>Nº Pedido</th><th>Tipo</th><th>NT Fiscal</th><th>CFOP</th><th>Semente</th><th>Cópia</th></tr>`;
-      pv.forEach(v=>v.dets.forEach(d=>corpo+=`<tr><td>${PED_nomeLimpo(v.vend)}</td><td>${d.ped}</td><td>${d.tipo}</td><td>${d.nf}</td><td>${d.cfop}</td><td>${d.sem?'<span class="pend">SIM</span>':'—'}</td><td>${d.copia?'<span class="pend">SIM</span>':'—'}</td></tr>`));
+      pv.forEach(v=>v.dets.forEach(d=>corpo+=`<tr><td>${PED_nomeLimpo(v.vend)}</td><td>${d.ped}${d.copia?' <span style="color:#8590a8;font-size:9px;">(Pedido Cópia)</span>':''}</td><td>${d.tipo}</td><td>${d.nf}</td><td>${d.cfop}</td><td>${d.sem?'<span class="pend">SIM</span>':'—'}</td><td>${d.copia?'<span class="pend">SIM</span>':'—'}</td></tr>`));
       corpo+=`</table>`;
     }
   }
@@ -10383,8 +10473,159 @@ let _aba=0;
 function PED_mudarAba(i){
   _aba=i;
   document.querySelectorAll('#ped-abas .aba').forEach((a,j)=>a.classList.toggle('ativa',j===i));
-  for(let j=0;j<8;j++) document.getElementById('ped-aba-'+j)?.classList.toggle('hidden',j!==i);
+  for(let j=0;j<9;j++) document.getElementById('ped-aba-'+j)?.classList.toggle('hidden',j!==i);
   if(i===6) PED_renderHistorico();
+  if(i===8) PED_renderBaseDados();
+}
+
+// ============================================================
+// ABA OCULTA: BASE DE DADOS (Pedidos + Canhotos completos, com ajuste manual)
+// ============================================================
+// Acesso: 5 cliques na logo do painel de Pedidos (ver PED_logoClick), sem botão na
+// navegação visível. Mostra TODO pedido/canhoto com o status calculado pelas regras do
+// app, e permite forçar Assinado/Não assinado manualmente — o ajuste é injetado dentro
+// de PED_agruparPedidos()/PED_stNota() (prioridade sobre a regra automática), então
+// PED_renderTudo() recalcula ranking, score, diagnóstico e exports a partir dele.
+let _logoClicks=0,_logoClicksT=0;
+function PED_logoClick(){
+  const agora=Date.now();
+  if(agora-_logoClicksT>1500) _logoClicks=0;
+  _logoClicksT=agora;
+  _logoClicks++;
+  if(_logoClicks>=5){ _logoClicks=0; PED_mudarAba(8); }
+}
+
+const BD_MAX_RENDER=400;
+let _bdFiltro={tipo:'pedidos',status:'',busca:'',soCopia:false};
+
+function PED_bdToggleCopia(){
+  _bdFiltro.soCopia=!_bdFiltro.soCopia;
+  const btn=document.getElementById('bd-chip-copia');
+  if(btn) btn.classList.toggle('ativo',_bdFiltro.soCopia);
+  PED_renderBaseDados();
+}
+
+function PED_renderBaseDados(){
+  const sel=document.getElementById('bd-sel-tipo');
+  if(sel) _bdFiltro.tipo=sel.value||'pedidos';
+  const dados=_bdFiltro.tipo==='canhotos'?PED_bdListaCanhotos():PED_bdListaPedidos();
+  const busca=(_bdFiltro.busca||'').toLowerCase();
+  const filtrado=dados.filter(d=>{
+    const mStatus=!_bdFiltro.status||d.statusChave===_bdFiltro.status;
+    const mCopia=!_bdFiltro.soCopia||d.copia;
+    const mBusca=!busca||d.buscaTxt.includes(busca);
+    return mStatus&&mCopia&&mBusca;
+  });
+  const cont=document.getElementById('bd-resumo');
+  if(cont){
+    const ass=filtrado.filter(d=>d.statusChave==='ASSINADO').length;
+    const pend=filtrado.filter(d=>d.statusChave==='PENDENTE').length;
+    const ajust=filtrado.filter(d=>d.overridden).length;
+    cont.textContent=`${filtrado.length.toLocaleString('pt-BR')} registros — ${ass.toLocaleString('pt-BR')} assinado(s) · ${pend.toLocaleString('pt-BR')} não assinado(s) · ${ajust.toLocaleString('pt-BR')} ajustado(s) manualmente`;
+  }
+  const tbody=document.getElementById('bd-body');
+  if(!tbody) return;
+  if(!filtrado.length){
+    tbody.innerHTML=`<tr><td colspan="11"><div class="empty"><p>Nenhum registro nesta seleção.</p></div></td></tr>`;
+    return;
+  }
+  const slice=filtrado.slice(0,BD_MAX_RENDER);
+  tbody.innerHTML=slice.map(d=>{
+    const badge=d.statusChave==='ASSINADO'
+      ?'<span class="badge bg">Assinado</span>'
+      :d.statusChave==='PENDENTE'?'<span class="badge br">Não assinado</span>'
+        :`<span class="badge" style="background:var(--bg3);color:var(--texto-muted);">${d.statusLabel}</span>`;
+    const origem=d.overridden?'<span class="tag-copia" title="Status forçado manualmente — ignora a regra automática">✏ Ajustado</span>':'<span style="color:var(--texto-muted);font-size:10px;">Regra automática</span>';
+    const copiaTag=d.copia?'<span class="tag-copia" title="Pedido com cópia registrada (Pedido_Copia.xls) — força Não assinado mesmo que o sistema diga assinado">📋 Cópia</span>':'—';
+    const podeAlternar=d.statusChave==='ASSINADO'||d.statusChave==='PENDENTE';
+    const btnToggle=podeAlternar
+      ?`<button class="btn-sm" onclick="PED_bdToggle('${d.tipo}','${d.chave.replace(/'/g,"\\'")}','${d.statusChave==='ASSINADO'?'PENDENTE':'ASSINADO'}')">${d.statusChave==='ASSINADO'?'Marcar não assinado':'Marcar assinado'}</button>`
+      :'';
+    const btnReset=d.overridden
+      ?`<button class="btn-sm" onclick="PED_bdReset('${d.tipo}','${d.chave.replace(/'/g,"\\'")}')" title="Voltar para o cálculo automático">↺ Auto</button>`
+      :'';
+    return `<tr>
+      <td style="font-family:monospace;">${d.id}</td>
+      <td>${d.vendedor||'—'}</td>
+      <td>${d.cliente||'—'}</td>
+      <td>${d.tipo==='canhoto'?'—':(d.sementeTxt||'')}</td>
+      <td>${d.nf||'—'}</td>
+      <td>${d.cfop||'—'}</td>
+      <td>${d.dtEmissao||'—'}</td>
+      <td>${copiaTag}</td>
+      <td>${badge}</td>
+      <td>${origem}</td>
+      <td style="white-space:nowrap;">${btnToggle} ${btnReset}</td>
+    </tr>`;
+  }).join('');
+  const aviso=document.getElementById('bd-aviso-limite');
+  if(aviso) aviso.textContent=filtrado.length>BD_MAX_RENDER?`Mostrando ${BD_MAX_RENDER} de ${filtrado.length.toLocaleString('pt-BR')} — use a busca/filtro para refinar.`:'';
+}
+
+function PED_bdListaPedidos(){
+  return PED_agruparPedidos()
+    .filter(p=>p.status!=='IGNORADO')
+    .map(p=>{
+      const r=p.repr||{};
+      const vend=PED_nomeLimpo(String(r.VENDEDOR||r['VENDEDOR']||''));
+      const cliente=String(r['CLIENTE  ']||r['CLIENTE']||'').trim();
+      const nf=String(r['NT FISCAL']||r['NT_FISCAL']||'').trim();
+      const cfop=PED_exCfop(r.CFOP||'');
+      const dtEmissao=PED_fmtDt(r['DT EMISSAO NF']||r['DT EMISSAO NF ']);
+      const copia=APP_PED.copiaIds.has(p.num);
+      const statusLabel=p.status==='NA'?(p.naMotivo||'Não aplicável'):p.status==='ASSINADO'?'Assinado':'Não assinado';
+      return {
+        tipo:'pedido', chave:String(p.num), id:p.num, vendedor:vend, cliente, nf, cfop, dtEmissao, copia,
+        sementeTxt:p.isSem?'🌱 Semente':'',
+        statusChave:p.status, statusLabel, overridden:!!p.overridden,
+        // cliente já vem como "código - nome" (mesmo formato bruto do arquivo), então
+        // buscar o código do cliente funciona mesmo sem um campo separado para ele.
+        buscaTxt:`${p.num} ${vend} ${cliente} ${nf} ${dtEmissao}`.toLowerCase(),
+      };
+    });
+}
+
+function PED_bdListaCanhotos(){
+  return APP_PED.canhoto
+    .filter(r=>!PED_ehEscritorio(r.VENDEDOR||r['VENDEDOR']))
+    .map(r=>{
+      const vend=PED_nomeLimpo(String(r.VENDEDOR||r['VENDEDOR']||''));
+      const cliente=String(r['CLIENTE  ']||r['CLIENTE']||'').trim();
+      const nf=String(r['NT FISCAL']||r['NT_FISCAL']||'').trim();
+      const cfop=PED_exCfop(r.CFOP||'');
+      const dtEmissao=PED_fmtDt(r['DT EMISSAO NF']||r['DT EMISSAO NF ']);
+      const st=PED_stNota(r);
+      const chave=nf||('sem-nf-'+r._num);
+      const ov=APP_PED.statusOverride?.canhoto?.[chave];
+      const copia=APP_PED.copiaIds.has(r._num);
+      return {
+        tipo:'canhoto', chave, id:nf||('Pedido '+r._num), vendedor:vend, cliente, nf, cfop, dtEmissao, copia,
+        statusChave:st, statusLabel:st==='ASSINADO'?'Assinado':'Não assinado',
+        overridden:(ov==='ASSINADO'||ov==='PENDENTE'),
+        buscaTxt:`${r._num} ${vend} ${cliente} ${nf} ${dtEmissao}`.toLowerCase(),
+      };
+    });
+}
+
+function PED_bdToggle(tipo,chave,novoStatus){
+  if(!chave) return;
+  const grupo=tipo==='canhoto'?'canhoto':'pedido';
+  if(!APP_PED.statusOverride) APP_PED.statusOverride={pedido:{},canhoto:{}};
+  APP_PED.statusOverride[grupo][chave]=novoStatus;
+  salvarPedidosImportados();
+  PED_renderTudo();
+}
+function PED_bdReset(tipo,chave){
+  if(!chave) return;
+  const grupo=tipo==='canhoto'?'canhoto':'pedido';
+  if(APP_PED.statusOverride?.[grupo]) delete APP_PED.statusOverride[grupo][chave];
+  salvarPedidosImportados();
+  PED_renderTudo();
+}
+function PED_bdFiltrar(){
+  _bdFiltro.status=document.getElementById('bd-sel-status')?.value||'';
+  _bdFiltro.busca=document.getElementById('bd-busca')?.value||'';
+  PED_renderBaseDados();
 }
 
 
