@@ -320,6 +320,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
 /* ─── TEMA BTN — estado auto ───────────────────── */
 .theme-btn .theme-auto-dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.6);position:absolute;bottom:6px;right:6px;}
 .theme-btn{position:relative;}
+.chip.clk{cursor:pointer;user-select:none;}
+.chip.clk:active{opacity:.7;}
+.chip.sel{box-shadow:0 0 0 2px currentColor;}
+.btn-mini{background:transparent;border:1.5px solid var(--bd);border-radius:var(--rs);padding:9px 10px;font-size:13px;font-weight:800;color:var(--tx3);cursor:pointer;white-space:nowrap;}
+.btn-mini:active{opacity:.7;}
+.btn-todos{background:var(--vd2);border:1.5px solid var(--vd3);color:var(--vd);border-radius:var(--rs);padding:9px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
 
 /* ─── IMPACTO FINANCEIRO NO CHIP HEADER ────────── */
 .impact-banner{background:var(--vm2);border-bottom:2px solid var(--vm3);padding:6px 16px;font-size:11px;font-weight:800;color:var(--vm);display:none;align-items:center;justify-content:space-between;}
@@ -430,10 +436,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
       <span class="search-ico">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
       </span>
-      <input type="text" id="busca" placeholder="Buscar código ou nome…" oninput="filtrar()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <input type="text" id="busca" placeholder="Buscar código ou nome… (use % curinga)" oninput="filtrar()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
       <button class="search-clear" id="search-clear" onclick="limparBusca()" aria-label="Limpar busca">✕</button>
     </div>
     <button class="btn-filtro" id="btn-pend" onclick="toggleFiltro()">Pendentes</button>
+    <button class="btn-todos" id="btn-todos" onclick="marcarTodosConferidos()" title="Marcar todos os itens listados como conferidos">✓ Todos</button>
+    <button class="btn-mini" onclick="abrirModal('modal-gerdiv')" title="Gerar divergências">⋯</button>
     <button class="btn-export" id="btn-export" onclick="exportarResumo()" title="Copiar resumo">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       Copiar
@@ -492,6 +500,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
       <button class="mbtn-ok am" onclick="confirmarFechamentoComDiv()">
         Fechar com Divergência · Iniciar 2ª Contagem
       </button>
+      <button class="mbtn-ok" onclick="fecharModal('modal-div');abrirModal('modal-gerdiv')">Só gerar divergências (sem 2ª Contagem) — PDF ou Excel</button>
       <button class="mbtn-cancel" onclick="fecharModal('modal-div')">Cancelar — Continuar Revisando</button>
     </div>
   </div>
@@ -585,6 +594,23 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
   </div>
 </div>
 
+<div class="mbg" id="modal-gerdiv">
+  <div class="modal">
+    <div class="mhandle"></div>
+    <h3>📄 Gerar Divergências</h3>
+    <p style="font-size:12px;color:var(--tx2);margin-bottom:12px;line-height:1.5;">Gera o PDF sem fechar nem avançar a contagem. A 1ª contagem já compara com a quantidade do sistema.</p>
+    <div class="mbtns" style="flex-direction:column;gap:8px;">
+      <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">1ª Contagem</div>
+      <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(1,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(1,'xlsx')">📊 Excel</button></div>
+      <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">2ª Contagem</div>
+      <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(2,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(2,'xlsx')">📊 Excel</button></div>
+      <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">Final (consolidado)</div>
+      <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(3,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(3,'xlsx')">📊 Excel</button></div>
+      <button class="mbtn-cancel" onclick="fecharModal('modal-gerdiv')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -598,6 +624,7 @@ let FASE  = 1;      // 1 | 2 | 3
 let META  = {num:'', data:'', resp:''};
 let _onGerarPDF = null;
 let filtroPend = false;
+let chipFiltro = null; // null|'conf'|'pend'|'andam'|'div'
 let query = '';
 let filialInfo = {tag:''};
 let _saveTimer = null;
@@ -867,51 +894,118 @@ function itemStatus(p){
 // ═══════════════════════════════════════════════════
 // RENDER
 // ═══════════════════════════════════════════════════
+function chipHtml(cls,key,txt){
+  return `<div class="chip ${cls} clk${chipFiltro===key?' sel':''}" onclick="setChipFiltro('${key}')">${txt}</div>`;
+}
+function setChipFiltro(k){
+  chipFiltro=(chipFiltro===k)?null:k;
+  renderChips(); renderLista();
+}
+function passaChip(p){
+  if(!chipFiltro) return true;
+  const s=somaAtual(p.id);
+  const isDiv=s!==null&&s!==p.qtde_sistema;
+  if(chipFiltro==='div') return isDiv;
+  if(FASE===1){
+    const c=gE(p.id).conferido;
+    if(chipFiltro==='conf') return c;
+    if(chipFiltro==='pend') return !c;
+    if(chipFiltro==='andam') return s!==null&&!c;
+  } else {
+    if(chipFiltro==='conf') return s!==null;
+    if(chipFiltro==='pend') return s===null;
+  }
+  return true;
+}
 function renderChips(){
   const pv=prodsVisiveis();
+  const divProds=pv.filter(p=>{const s=somaAtual(p.id);return s!==null&&s!==p.qtde_sistema;});
+  const impacto=divProds.reduce((sum,p)=>sum+Math.abs(somaAtual(p.id)-p.qtde_sistema)*(p.custo||0),0);
+  const div=divProds.length;
+  const imp=impacto>0?chipHtml('chip-impact','div',`💰 ${fmtMoeda(impacto)}`):'';
   if(FASE===1){
     const conf=pv.filter(p=>gE(p.id).conferido).length;
     const pend=pv.length-conf;
     const andam=pv.filter(p=>somaAtual(p.id)!==null&&!gE(p.id).conferido).length;
-    const divProds=pv.filter(p=>{const s=somaAtual(p.id);return s!==null&&s!==p.qtde_sistema;});
-    const div=divProds.length;
-    // Impacto financeiro das divergências
-    const impacto=divProds.reduce((sum,p)=>{
-      const s=somaAtual(p.id);
-      return sum+Math.abs(s-p.qtde_sistema)*(p.custo||0);
-    },0);
-    document.getElementById('chips').innerHTML=`
-      <div class="chip chip-ok">✓ ${conf} conferidos</div>
-      <div class="chip chip-pend">◌ ${pend} pendentes</div>
-      ${andam?`<div class="chip chip-andam">✎ ${andam} em andamento</div>`:''}
-      ${div?`<div class="chip chip-div">⚠ ${div} divergências</div>`:''}
-      ${impacto>0?`<div class="chip chip-impact">💰 ${fmtMoeda(impacto)}</div>`:''}`;
+    document.getElementById('chips').innerHTML=
+      chipHtml('chip-ok','conf',`✓ ${conf} conferidos`)+
+      chipHtml('chip-pend','pend',`◌ ${pend} pendentes`)+
+      (andam?chipHtml('chip-andam','andam',`✎ ${andam} em andamento`):'')+
+      (div?chipHtml('chip-div','div',`⚠ ${div} divergências`):'')+imp;
   } else {
     const contados=pv.filter(p=>somaAtual(p.id)!==null).length;
-    const pend=pv.length-contados;
-    const divProds=pv.filter(p=>{const s=somaAtual(p.id);return s!==null&&s!==p.qtde_sistema;});
-    const impacto=divProds.reduce((sum,p)=>{
-      const s=somaAtual(p.id);
-      return sum+Math.abs(s-p.qtde_sistema)*(p.custo||0);
-    },0);
-    document.getElementById('chips').innerHTML=`
-      <div class="chip chip-ok">✓ ${contados} contados</div>
-      <div class="chip chip-pend">◌ ${pend} pendentes</div>
-      ${divProds.length?`<div class="chip chip-div">⚠ ${divProds.length} diverg.</div>`:''}
-      ${impacto>0?`<div class="chip chip-impact">💰 ${fmtMoeda(impacto)}</div>`:''}`;
+    document.getElementById('chips').innerHTML=
+      chipHtml('chip-ok','conf',`✓ ${contados} contados`)+
+      chipHtml('chip-pend','pend',`◌ ${pv.length-contados} pendentes`)+
+      (div?chipHtml('chip-div','div',`⚠ ${div} diverg.`):'')+imp;
   }
 }
 
-function renderLista(){
-  const q=query.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-  const pv=prodsVisiveis();
-  const lista=pv.filter(p=>{
-    if(filtroPend&&FASE===1&&gE(p.id).conferido) return false;
-    if(filtroPend&&FASE>1&&somaAtual(p.id)!==null) return false;
-    if(!q) return true;
-    const h=(p.id+' '+p.nome).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-    return h.includes(q);
+// Busca com curinga %: "abc%" prefixo · "%abc" sufixo · "%abc%" contém · "a%b" meio
+function _norm(t){return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+function matchBusca(p,qraw){
+  const q=_norm(qraw).trim();
+  if(!q) return true;
+  if(q.indexOf('%')<0) return _norm(p.id+' '+p.nome).includes(q);
+  const re=new RegExp('^'+q.split('%').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.*')+'$');
+  return re.test(_norm(p.id))||re.test(_norm(p.nome))||re.test(_norm(p.id+' '+p.nome));
+}
+
+function marcarTodosConferidos(){
+  if(FASE!==1){toast('Disponível apenas na 1ª contagem','err');return;}
+  const lista=PRODS.filter(p=>!gE(p.id).conferido&&passaFiltros(p));
+  if(!lista.length){toast('Nada pendente na lista atual','');return;}
+  if(!confirm(`Marcar ${lista.length} item(ns) listado(s) como conferido?`)) return;
+  lista.forEach(p=>{gE(p.id).conferido=true;});
+  renderChips(); renderLista(); atualizarProg(); salvarEstado();
+  toast(`${lista.length} itens conferidos ✓`,'ok');
+}
+
+function gerarXLSXDiv(n){
+  const fin=p=>{const a=somaFase(p.id,3),b=somaFase(p.id,2),c=somaFase(p.id,1);return a!==null?a:b!==null?b:c;};
+  const ref=p=>n===1?somaFase(p.id,1):n===2?somaFase(p.id,2):fin(p);
+  const lista=PRODS.filter(p=>{
+    if(n===2&&(somaFase(p.id,1)===null||somaFase(p.id,1)===p.qtde_sistema)) return false;
+    const r=ref(p); return r!==null&&r!==p.qtde_sistema;
   });
+  if(!lista.length){toast('Nenhuma divergência encontrada','');return;}
+  const num=v=>v===null?'':v;
+  const data=lista.map(p=>{
+    const r=ref(p),d=r-p.qtde_sistema;
+    return {'Linha':p.linha.replace(/^LINHA\s*/i,''),'Código':p.id,'Produto':p.nome,'Sistema':p.qtde_sistema,
+      '1ª Contagem':num(somaFase(p.id,1)),'2ª Contagem':num(somaFase(p.id,2)),'3ª Contagem':num(somaFase(p.id,3)),
+      'Contagem considerada':r,'Diferença':d,'Custo unit.':p.custo||'','Impacto R$':p.custo?Math.abs(d)*p.custo:'','Obs':gE(p.id).obs||''};
+  });
+  const ws=XLSX.utils.json_to_sheet(data);
+  ws['!cols']=[{wch:16},{wch:10},{wch:44},{wch:9},{wch:12},{wch:12},{wch:12},{wch:18},{wch:10},{wch:11},{wch:12},{wch:30}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Divergências');
+  const tag=(filialInfo.tag||'Inv').replace(/[^\w]+/g,'_');
+  XLSX.writeFile(wb,`Divergencias_${n===3?'Final':n+'a_contagem'}_${tag}${META.num&&META.num!=='—'?'_'+META.num:''}.xlsx`);
+  toast('Excel gerado ✓','ok');
+}
+function gerarDivisao(n,fmtSaida){
+  const tem=f=>PRODS.some(p=>somaFase(p.id,f)!==null);
+  if(!tem(n)){toast(`Sem dados na ${n}ª contagem`,'err');return;}
+  fecharModal('modal-gerdiv');
+  if(fmtSaida==='xlsx'){gerarXLSXDiv(n);return;}
+  const lbl=n===3?'Relatório Final':`Divergências ${n}ª Contagem`;
+  abrirModalInv(n===3?'Relatório Final':`${n}ª Contagem`,'📄 '+lbl,'Gerar PDF',meta=>{
+    if(n===1) gerarPDF_C1(meta,true);
+    else if(n===2) gerarPDF_C2_ComDiv(meta);
+    else gerarPDF_C3_Relatorio(meta);
+  });
+}
+
+function passaFiltros(p){
+  if(filtroPend&&FASE===1&&gE(p.id).conferido) return false;
+  if(filtroPend&&FASE>1&&somaAtual(p.id)!==null) return false;
+  if(!passaChip(p)) return false;
+  return matchBusca(p,query);
+}
+function renderLista(){
+  const pv=prodsVisiveis();
+  const lista=pv.filter(passaFiltros);
   const cont=document.getElementById('lista');
   if(!lista.length){
     cont.innerHTML=`<div class="empty"><div class="empty-ico">🔍</div><p>Nenhum produto encontrado</p></div>`;
@@ -1234,7 +1328,7 @@ function iniciarFase(novaFase){
   FASE=novaFase;
   atualizarBotaoPDF();
   atualizarFaseBanner();
-  filtroPend=false;
+  filtroPend=false; chipFiltro=null;
   document.getElementById('btn-pend').classList.remove('on');
   document.getElementById('btn-pend').textContent='Pendentes';
   document.getElementById('busca').value='';
@@ -2027,6 +2121,7 @@ function novaContagem(){
   abrirModal('modal-nova');
 }
 function novaContagemConfirmar(){
+  chipFiltro=null;
   fecharModal('modal-nova');
   localStorage.removeItem(STORAGE_KEY);
   PRODS=[]; ST={}; FASE=1; META={num:'',data:'',resp:''};
