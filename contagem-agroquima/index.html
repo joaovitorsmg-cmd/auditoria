@@ -969,17 +969,17 @@ function marcarTodosConferidos(){
   if(FASE!==1){toast('Disponível apenas na 1ª contagem','err');return;}
   const lista=PRODS.filter(p=>!gE(p.id).conferido&&passaFiltros(p));
   if(!lista.length){toast('Nada pendente na lista atual','');return;}
-  if(!confirm(`Marcar ${lista.length} item(ns) listado(s) como conferido?`)) return;
-  lista.forEach(p=>{gE(p.id).conferido=true;});
+  if(!confirm(`Marcar ${lista.length} item(ns) como conferido? Os sem quantidade digitada entram ZERADOS.`)) return;
+  lista.forEach(p=>{const e=gE(p.id);if(somaFase(p.id,1)===null) e.c1=['0'];e.conferido=true;});
   renderChips(); renderLista(); atualizarProg(); salvarEstado();
-  toast(`${lista.length} itens conferidos ✓`,'ok');
+  toast(`${lista.length} itens conferidos ✓ (sem quantidade = zerado)`,'ok');
 }
 
 // Valor de cada contagem para exportação (1ª; 2ª e 3ª repetem a anterior quando não houve recontagem)
 function contagemExport(p,f){
   const e=gE(p.id);
   let v1=somaFase(p.id,1);
-  if(v1===null&&e.conferido) v1=p.qtde_sistema;
+  if(v1===null&&e.conferido) v1=0;
   if(f===1) return v1;
   const v2=somaFase(p.id,2)!==null?somaFase(p.id,2):v1;
   if(f===2) return v2;
@@ -1069,7 +1069,7 @@ function fecharInventarioTotal(){
   PRODS.forEach(p=>{
     const e=gE(p.id);
     let v1=somaFase(p.id,1);
-    if(v1===null&&e.conferido){e.c1=[p.qtde_sistema];v1=p.qtde_sistema;}
+    if(v1===null&&e.conferido){e.c1=['0'];v1=0;}
     if(v1===null) return;
     const v2=somaFase(p.id,2)!==null?somaFase(p.id,2):v1;
     if(somaFase(p.id,2)===null) e.c2=[v1];
