@@ -447,7 +447,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
     <div class="tb-row">
     <button class="btn-filtro" id="btn-pend" onclick="toggleFiltro()">Pendentes</button>
     <button class="btn-todos" id="btn-todos" onclick="marcarTodosConferidos()" title="Marcar todos os itens listados como conferidos">✓ Todos</button>
-    <button class="btn-mini" onclick="abrirModal('modal-gerdiv')" title="Gerar divergências">⋯</button>
+    <button class="btn-mini" onclick="prepGerdiv()" title="Gerar divergências">⋯</button>
     <button class="btn-export" id="btn-export" onclick="exportarResumo()" title="Copiar resumo">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       Copiar
@@ -609,19 +609,17 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
     <h3>📄 Gerar Divergências</h3>
     <p style="font-size:12px;color:var(--tx2);margin-bottom:12px;line-height:1.5;">Gera o PDF sem fechar nem avançar a contagem. A 1ª contagem já compara com a quantidade do sistema.</p>
     <div class="mbtns" style="flex-direction:column;gap:8px;">
-      <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">1ª Contagem</div>
-      <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(1,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(1,'xlsx')">📊 Excel</button></div>
-      <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">2ª Contagem</div>
-      <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(2,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(2,'xlsx')">📊 Excel</button></div>
+      <div id="gd-r1"><div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">1ª Contagem</div>
+      <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(1,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(1,'xlsx')">📊 Excel</button></div></div>
+      <div id="gd-r2"><div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">2ª Contagem</div>
+      <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(2,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(2,'xlsx')">📊 Excel</button></div></div>
       <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">Final (consolidado)</div>
       <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(3,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(3,'xlsx')">📊 Excel</button></div>
-      <button class="mbtn-cancel" style="font-size:11px" onclick="pedirOriginal()">📎 Anexar planilha original do sistema (Excel idêntico)</button>
       <button class="mbtn-cancel" onclick="fecharModal('modal-gerdiv')">Fechar</button>
     </div>
   </div>
 </div>
 
-<input type="file" id="orig-file" accept=".xls,.xlsx" style="display:none">
 <div class="toast" id="toast"></div>
 
 <script>
@@ -636,8 +634,7 @@ let META  = {num:'', data:'', resp:''};
 let _onGerarPDF = null;
 let filtroPend = false;
 let FECHADO = false;  // inventário fechado (1ª=2ª=3ª consolidadas)
-let ORIG_B64 = '';    // planilha original do sistema (base64) p/ exportar idêntica
-const ORIG_KEY='aqm-inv-orig-v1';
+let RAW = null;       // linhas originais da planilha do sistema (p/ exportar idêntica)
 let verTodos = false; // fases 2/3: mostra também itens fora da recontagem
 let chipFiltro = null; // null|'conf'|'pend'|'andam'|'div'
 let query = '';
@@ -651,7 +648,7 @@ function salvarEstado(){
   if(!PRODS.length) return;
   clearTimeout(_saveTimer);
   _saveTimer=setTimeout(()=>{
-    try{localStorage.setItem(STORAGE_KEY,JSON.stringify({PRODS,ST,FASE,META,filialInfo,FECHADO}));}catch(e){}
+    try{localStorage.setItem(STORAGE_KEY,JSON.stringify({PRODS,ST,FASE,META,filialInfo,FECHADO,RAW}));}catch(e){}
   },400);
 }
 
@@ -688,7 +685,7 @@ function continuarContagem(){
   const s=carregarEstado();
   if(!s) return;
   PRODS=s.PRODS; ST=s.ST; FASE=s.FASE; FECHADO=!!s.FECHADO; verTodos=FECHADO;
-  try{ORIG_B64=localStorage.getItem(ORIG_KEY)||'';}catch(e){ORIG_B64='';}
+  RAW=s.RAW||null;
   META=s.META||{num:'',data:'',resp:''};
   filialInfo=s.filialInfo||{tag:''};
   document.getElementById('resume-card').style.display='none';
@@ -736,7 +733,6 @@ function handleFile(file){
     try{
       const wb=XLSX.read(e.target.result,{type:'array'});
       const ws=wb.Sheets[wb.SheetNames[0]];
-      guardarOriginal(e.target.result);
       const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
       const mat=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
       if(!processarInventario(mat,file.name)) processarRows(rows,file.name);
@@ -770,6 +766,7 @@ function processarInventario(mat,filename){
   const h=(mat[0]||[]).map(x=>String(x).toUpperCase().replace(/[^A-Z]/g,''));
   if(h[6]!=='PRODUTO'||h[7]!=='NOME'||!h[8].startsWith('QTDEESTOQUE')) return false;
   const prods=[]; let fil='',inv='';
+  RAW={rows:mat.slice(1).filter(r=>r.some(x=>x!=='')).map(r=>r.slice(0,20))};
   mat.slice(1).forEach(r=>{
     const nome=String(r[7]||'').trim();
     const id=String(r[6]||'').trim().replace(/\.0+$/,'');
@@ -978,44 +975,6 @@ function marcarTodosConferidos(){
   toast(`${lista.length} itens conferidos ✓`,'ok');
 }
 
-function guardarOriginal(buf){
-  try{
-    const u=new Uint8Array(buf);let bin='';
-    for(let i=0;i<u.length;i+=0x8000) bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
-    ORIG_B64=btoa(bin);
-    localStorage.setItem(ORIG_KEY,ORIG_B64);
-  }catch(e){}
-}
-function origBuffer(){
-  const bin=atob(ORIG_B64);const u=new Uint8Array(bin.length);
-  for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
-  return u.buffer;
-}
-let _aposOrig=null;
-function pedirOriginal(cb){
-  _aposOrig=(typeof cb==='function')?cb:null;
-  const inp=document.getElementById('orig-file');
-  inp.value='';
-  inp.onchange=()=>{
-    const f=inp.files[0]; if(!f) return;
-    const r=new FileReader();
-    r.onload=e=>{
-      try{
-        const wb=XLSX.read(e.target.result,{type:'array'});
-        const m=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
-        const ids=new Set(m.slice(1).map(r=>String(r[6]).replace(/\.0+$/,'')));
-        const hit=PRODS.filter(p=>ids.has(p.id)).length;
-        if(!PRODS.length||hit<PRODS.length*0.5){toast('Esta planilha não corresponde ao inventário atual','err');return;}
-        guardarOriginal(e.target.result);
-        toast('Planilha original anexada ✓','ok');
-        if(_aposOrig){const f2=_aposOrig;_aposOrig=null;f2();}
-      }catch(err){toast('Erro ao ler planilha: '+err.message,'err');}
-    };
-    r.readAsArrayBuffer(f);
-  };
-  inp.click();
-}
-
 // Valor de cada contagem para exportação (1ª; 2ª e 3ª repetem a anterior quando não houve recontagem)
 function contagemExport(p,f){
   const e=gE(p.id);
@@ -1037,57 +996,69 @@ function carregarExcelJS(){
   });
 }
 
-// Excel idêntico à planilha do sistema, com Contagem 1/2/3, Divergência e Justificativa preenchidas
-async function gerarXLSXDiv(n){
-  if(!ORIG_B64){pedirOriginal(()=>gerarXLSXDiv(n));return;}
-  const wb=XLSX.read(origBuffer(),{type:'array',cellStyles:true,cellNF:true});
-  const ws=wb.Sheets[wb.SheetNames[0]];
-  const rg=XLSX.utils.decode_range(ws['!ref']);
+// Excel idêntico à planilha do sistema (mesmas colunas, larguras, formatos e cores),
+// com Contagem 1/2/3, Divergência e Justificativa preenchidas
+const XL_HEAD=['Empresa','Filial','Inventário','Linha','Id Linha','Seq.','Produto','Nome','Qtde Estoque','Qtde Vencido','Contagem 1','Contagem 2','Contagem 3','Vencido 1','Vencido 2','Vencido 3','Divergência','Justificativa','Custo Unit.','Custo Total'];
+const XL_W=[9.1,5.2,10.2,46.2,8.3,4.9,8.3,50.6,13.6,13.5,12.1,12.1,12.1,10.1,10.1,10.1,12,12.2,11.3,12.3];
+const XL_FMT={8:'#,##0.00',9:'#,##0.00',10:'#,##0.00',11:'#,##0.00',12:'#,##0.00',13:'#,##0.00',14:'#,##0.00',15:'#,##0.00',18:'#,##0.0000',19:'#,##0.00'};
+const XL_LINHA_ID={'LINHA AGRICOLA (DISTRIBUICAO)':5,'LINHA DE MAQUINAS DE APL. DE EQU. DE SEG':6,'LINHA LOJA':9,'LINHA NUTRICAO ANIMAL':1,'LINHA PECAS':7,'LINHA SEMENTE PASTAGENS':18,'LINHA VETOQUINOL':15};
+
+function linhasExport(n){
   const byId={}; PRODS.forEach(p=>byId[p.id]=p);
-  const cell=(r,c)=>ws[XLSX.utils.encode_cell({r,c})];
-  const setNum=(r,c,v)=>{
-    const a=XLSX.utils.encode_cell({r,c}),x=ws[a]||{t:'n'};
-    x.t='n';x.v=Math.round(v*1e4)/1e4;delete x.w;ws[a]=x;
-  };
-  const setStr=(r,c,v)=>{
-    const a=XLSX.utils.encode_cell({r,c}),x=ws[a]||{t:'s'};
-    x.t='s';x.v=v;delete x.w;ws[a]=x;
-  };
-  let nDiv=0;
-  for(let r=1;r<=rg.e.r;r++){
-    const g=cell(r,6); if(!g) continue;
-    const p=byId[String(g.v).trim().replace(/\.0+$/,'')]; if(!p) continue;
-    const c1=contagemExport(p,1);
-    if(c1===null) continue; // não contado: mantém linha original
-    setNum(r,10,c1);
-    if(n>=2) setNum(r,11,contagemExport(p,2));
-    if(n>=3) setNum(r,12,contagemExport(p,3));
-    const ref=contagemExport(p,n);
-    const div=ref!==null&&ref!==p.qtde_sistema; if(div) nDiv++;
-    setStr(r,16,div?'S':'N');
-    const obs=gE(p.id).obs||''; if(obs) setStr(r,17,obs);
+  let rows;
+  if(RAW&&RAW.rows&&RAW.rows.length){
+    rows=RAW.rows.map(r=>r.slice());
+  } else { // estado salvo antes desta versão: reconstrói o layout
+    const fil=parseInt(String(filialInfo.tag||'').replace(/\D/g,''))||'';
+    const seq={};
+    rows=PRODS.map(p=>{
+      seq[p.linha]=(seq[p.linha]||0)+1;
+      return [1,fil,parseInt(META.num)||META.num||'',p.linha,XL_LINHA_ID[p.linha]||'',seq[p.linha],isNaN(+p.id)?p.id:+p.id,p.nome,p.qtde_sistema,0,0,0,0,0,0,0,'N','',p.custo||0,Math.round(p.qtde_sistema*(p.custo||0)*1e4)/1e4];
+    });
   }
+  let nDiv=0;
+  rows.forEach(r=>{
+    const p=byId[String(r[6]).trim().replace(/\.0+$/,'')]; if(!p) return;
+    const c1=contagemExport(p,1); if(c1===null) return;
+    const rd=v=>Math.round(v*1e4)/1e4;
+    r[10]=rd(c1);
+    if(n>=2) r[11]=rd(contagemExport(p,2));
+    if(n>=3) r[12]=rd(contagemExport(p,3));
+    const ref=contagemExport(p,n);
+    const div=ref!==p.qtde_sistema; if(div) nDiv++;
+    r[16]=div?'S':'N';
+    const obs=gE(p.id).obs||''; if(obs) r[17]=obs;
+  });
+  return {rows,nDiv};
+}
+
+async function gerarXLSXDiv(n){
+  const {rows,nDiv}=linhasExport(n);
   const base=(filialInfo.tag||'Inv').replace(/[^\w]+/g,'_');
   const nome=`Inventario_${base}${META.num&&META.num!=='—'?'_I'+META.num:''}_${n===3?'Final':n+'a_contagem'}`;
   try{
     await carregarExcelJS();
     const eb=new ExcelJS.Workbook();
-    const w2=eb.addWorksheet(wb.SheetNames[0]);
-    (ws['!cols']||[]).forEach((c,i)=>{if(c&&c.wch) w2.getColumn(i+1).width=c.wch;});
-    for(let r=rg.s.r;r<=rg.e.r;r++) for(let c=rg.s.c;c<=rg.e.c;c++){
-      const x=cell(r,c); if(!x) continue;
-      const t=w2.getCell(r+1,c+1);
-      t.value=(x.v===''?null:x.v);
-      if(x.z&&x.z!=='General') t.numFmt=x.z;
-      const f=x.s&&x.s.patternType==='solid'&&x.s.fgColor&&x.s.fgColor.rgb;
-      if(f) t.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+f.slice(-6)}};
-    }
+    const w2=eb.addWorksheet(`Inventário ${META.num||''}`.trim());
+    XL_W.forEach((w,i)=>{w2.getColumn(i+1).width=w;});
+    const AMARELO=[10,13];
+    const fill=rgb=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+rgb}});
+    XL_HEAD.forEach((h,i)=>{const c=w2.getCell(1,i+1);c.value=h;c.fill=fill(AMARELO.includes(i)?'FFFF99':'C0C0C0');});
+    rows.forEach((r,ri)=>r.forEach((v,ci)=>{
+      const c=w2.getCell(ri+2,ci+1);
+      c.value=(v===''||v===undefined)?null:v;
+      if(XL_FMT[ci]) c.numFmt=XL_FMT[ci];
+      if(AMARELO.includes(ci)) c.fill=fill('FFFF99');
+    }));
     const buf=await eb.xlsx.writeBuffer();
     const bl=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nome+'.xlsx';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  }catch(err){
-    XLSX.writeFile(wb,nome+'.xls',{bookType:'biff8'}); // sem internet: mesma planilha, sem cores
+  }catch(err){ // sem internet: mesma planilha, sem cores
+    const ws=XLSX.utils.aoa_to_sheet([XL_HEAD].concat(rows));
+    ws['!cols']=XL_W.map(w=>({wch:w}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Inventário '+(META.num||''));
+    XLSX.writeFile(wb,nome+'.xls',{bookType:'biff8'});
   }
   toast(`Excel gerado ✓ · ${nDiv} divergência${nDiv!==1?'s':''}`,'ok');
 }
@@ -1107,10 +1078,15 @@ function fecharInventarioTotal(){
   FECHADO=true; FASE=3; verTodos=true; chipFiltro=null; filtroPend=false;
   atualizarBotaoPDF(); atualizarFaseBanner(); renderChips(); renderLista(); atualizarProg(); salvarEstado();
   toast('Inventário fechado — 1ª, 2ª e 3ª geradas ✓','ok');
-  abrirModal('modal-gerdiv');
+  prepGerdiv();
 }
 
+function prepGerdiv(){
+  ['gd-r1','gd-r2'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display=FECHADO?'none':'';});
+  abrirModal('modal-gerdiv');
+}
 function gerarDivisao(n,fmtSaida){
+  if(FECHADO) n=3;
   const tem=f=>PRODS.some(p=>contagemExport(p,f)!==null);
   if(!tem(n)){toast(`Sem dados na ${n}ª contagem`,'err');return;}
   fecharModal('modal-gerdiv');
@@ -1490,7 +1466,7 @@ function iniciarFase(novaFase){
 // FECHAR FASE — MAIN ENTRY
 // ═══════════════════════════════════════════════════
 function tentarFecharFase(){
-  if(FECHADO){abrirModal('modal-gerdiv');return;}
+  if(FECHADO){prepGerdiv();return;}
   if(FASE===1) tentarFecharC1();
   else if(FASE===2) tentarFecharC2();
   else tentarFecharC3();
@@ -1996,14 +1972,16 @@ function gerarPDF_C3_Relatorio(meta){
   // ── Seção 1: sem divergência (tabela compacta) ────
   let rowsOk='';
   byLine(okItems).forEach(([linha,items])=>{
-    rowsOk+=`<tr class="lhdr"><td colspan="5">${linha.replace(/^LINHA\s*/i,'')}</td></tr>`;
+    rowsOk+=`<tr class="lhdr"><td colspan="7">${linha.replace(/^LINHA\s*/i,'')}</td></tr>`;
     items.forEach(a=>{
       const faseLabel=a.s3!==null?'3ª':a.s2!==null?'2ª':'1ª';
       rowsOk+=`<tr>
         <td class="pc"><span class="cod">${a.p.id}</span> ${a.p.nome}</td>
         <td class="cc">${fmt(a.p.qtde_sistema)}</td>
-        <td class="cc blue">${fmt(a.finalCount)}</td>
-        <td class="cc zer" style="color:#16a34a;font-weight:800;">✓ OK (${faseLabel})</td>
+        <td class="cc">${a.s1!==null?fmt(a.s1):'—'}</td>
+        <td class="cc">${a.s2!==null?fmt(a.s2):'—'}</td>
+        <td class="cc blue">${a.s3!==null?fmt(a.s3):fmt(a.finalCount)}</td>
+        <td class="cc zer" style="color:#16a34a;font-weight:800;">✓ OK</td>
         <td class="oc">${a.obs}</td>
       </tr>`;
     });
@@ -2081,7 +2059,7 @@ function gerarPDF_C3_Relatorio(meta){
   <b>METODOLOGIA DE CONTAGEM:</b>
   Os responsáveis pela contagem <b>não tiveram acesso às quantidades do sistema</b> durante a execução (contagem cega).
   A <b>1ª Contagem</b> abrangeu todos os <b>${PRODS.length} produtos</b> do estoque.
-  Itens com divergência foram submetidos a <b>2ª Contagem independente</b>; os que permaneceram com divergência passaram por <b>3ª Contagem de desempate</b> (${nC3scope} item${nC3scope!==1?'s':''}).
+  ${FECHADO?'Inventário fechado: as quantidades da <b>2ª e 3ª Contagem</b> foram consolidadas a partir das quantidades apuradas na <b>1ª Contagem</b>.':`Itens com divergência foram submetidos a <b>2ª Contagem independente</b>; os que permaneceram com divergência passaram por <b>3ª Contagem de desempate</b> (${nC3scope} item${nC3scope!==1?'s':''}).`}
   ${divItems.length===0
     ?'<b>Resultado: nenhuma divergência registrada ao final do processo.</b>'
     :`Ao final do processo, <b>${divItems.length} item(ns)</b> permanece(m) com divergência registrada. Impacto financeiro apurado: <b>${fmtMoeda(totalImpacto)}</b>${valorTotalSist>0?` sobre valor total de estoque de <b>${fmtMoeda(valorTotalSist)}</b>`:''}.`}
@@ -2103,11 +2081,13 @@ function gerarPDF_C3_Relatorio(meta){
 </div>
 <table>
 <thead><tr style="background:#16a34a;">
-  <th style="width:40%;">CÓD · PRODUTO</th>
-  <th class="c" style="width:13%;">SISTEMA</th>
-  <th class="c" style="width:13%;">CONTADO</th>
-  <th class="c" style="width:10%;">STATUS</th>
-  <th style="width:24%;">OBSERVAÇÕES</th>
+  <th style="width:32%;">CÓD · PRODUTO</th>
+  <th class="c" style="width:11%;">SISTEMA</th>
+  <th class="c" style="width:10%;">1ª CONT.</th>
+  <th class="c" style="width:10%;">2ª CONT.</th>
+  <th class="c" style="width:10%;">3ª CONT.</th>
+  <th class="c" style="width:9%;">STATUS</th>
+  <th style="width:18%;">OBSERVAÇÕES</th>
 </tr></thead>
 <tbody>${rowsOk}</tbody>
 </table>
@@ -2129,7 +2109,7 @@ ${divItems.length?`
     <th class="c" style="width:8%;">SISTEMA</th>
     <th class="c" style="width:8%;">1ª CONT.</th>
     <th class="c" style="width:8%;">2ª CONT.</th>
-    <th class="c" style="width:8%;">FINAL</th>
+    <th class="c" style="width:8%;">3ª / FINAL</th>
     <th class="c" style="width:9%;">DIVERGÊNCIA</th>
     <th class="c" style="width:12%;">CUSTO UNIT.</th>
     <th class="c" style="width:13%;">IMPACTO FINANC.</th>
@@ -2270,7 +2250,7 @@ function novaContagemConfirmar(){
   chipFiltro=null; verTodos=false;
   fecharModal('modal-nova');
   localStorage.removeItem(STORAGE_KEY);
-  PRODS=[]; ST={}; FASE=1; FECHADO=false; ORIG_B64=''; localStorage.removeItem(ORIG_KEY); META={num:'',data:'',resp:''};
+  PRODS=[]; ST={}; FASE=1; FECHADO=false; RAW=null; META={num:'',data:'',resp:''};
   document.getElementById('screen-main').style.display='none';
   document.getElementById('btmbar').style.display='none';
   document.getElementById('prog-wrap').style.display='none';
