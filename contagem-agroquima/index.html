@@ -295,6 +295,19 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
 .btn-calc{background:var(--am2);border:2px dashed #FCD34D;border-radius:8px;padding:9px;font-size:12px;font-weight:800;color:#92400e;cursor:pointer;width:100%;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:6px;}
 .btn-calc:active{background:#FEF3C7;}
 /* ─── CALCULADORA SIMPLIFICADA ──────────────────── */
+/* Calculadora */
+.cdisp{background:var(--az4);border:2px solid var(--az3);border-radius:var(--rs);padding:8px 14px;text-align:right;margin-bottom:8px;}
+.cexpr{font-size:15px;color:var(--tx3);min-height:20px;word-break:break-all;}
+.cres{font-size:34px;font-weight:900;color:var(--az);letter-spacing:-.5px;line-height:1.15;}
+.cdif{font-size:12px;font-weight:800;margin-top:2px;}
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;}
+.ckey{border:none;border-radius:14px;padding:0;height:52px;font-size:21px;font-weight:700;background:var(--wh);color:var(--tx);border:1.5px solid var(--bd);cursor:pointer;}
+.ckey:active{opacity:.6;}
+.ckey.k-fn{background:#f1f5f9;color:var(--tx2);}
+.ckey.k-op{background:var(--az4);color:var(--az);border-color:var(--az3);}
+.ckey.k-eq{background:var(--az);color:#fff;border-color:var(--az);}
+.ckey.k-dif{height:auto;font-size:14px;padding:12px;}
+.ckey.k-dif.on{background:var(--am2);border-color:var(--am3);color:var(--am);}
 .calc-presets-row{display:flex;gap:7px;min-width:max-content;}
 .calc-preset{background:var(--wh);border:2px solid var(--bd);border-radius:var(--rs);padding:8px 13px;font-size:14px;font-weight:800;color:var(--tx2);cursor:pointer;text-align:center;line-height:1.2;flex-shrink:0;}
 .calc-preset:active{opacity:.7;}
@@ -531,60 +544,21 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
   </div>
 </div>
 
-<!-- ── MODAL: Calculadora de Estoque ──────────────── -->
+<!-- ── MODAL: Calculadora ──────────────────────────── -->
 <div class="mbg" id="modal-calc">
   <div class="modal" style="padding:12px 14px calc(12px + var(--sb));">
     <div class="mhandle"></div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-      <h3 style="margin:0;font-size:15px;">🧮 Calculadora de Paletes</h3>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <div style="min-width:0;"><h3 style="margin:0;font-size:15px;">🧮 Calculadora</h3>
+        <div id="calc-item" style="font-size:11px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;"></div></div>
       <button onclick="fecharModal('modal-calc')" style="background:none;border:none;font-size:22px;color:var(--tx3);cursor:pointer;padding:2px 6px;line-height:1;border-radius:6px;">✕</button>
     </div>
-
-    <!-- Presets — linha única scrollável -->
-    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:8px;">
-      <div class="calc-presets-row">
-        <button class="calc-preset" onclick="selecionarPallet(40,'cx')" data-ps="40cx">40<small>cx</small></button>
-        <button class="calc-preset" onclick="selecionarPallet(45,'bal')" data-ps="45bal">45<small>bal</small></button>
-        <button class="calc-preset" onclick="selecionarPallet(48,'bal')" data-ps="48bal">48<small>bal</small></button>
-        <button class="calc-preset" onclick="selecionarPallet(30,'cx')" data-ps="30cx">30<small>cx</small></button>
-        <button class="calc-preset" onclick="selecionarPallet(30,'bal')" data-ps="30bal">30<small>bal</small></button>
-        <button class="calc-preset" onclick="selecionarPallet(46,'bal')" data-ps="46bal">46<small>bal</small></button>
-        <button class="calc-preset calc-preset-outro" onclick="ativarCustomPallet()" id="calc-preset-outro">Outro</button>
-      </div>
-    </div>
-
-    <!-- Tamanho customizado (só com Outro) -->
-    <div id="calc-custom-wrap" style="display:none;margin-bottom:8px;">
-      <input type="number" id="calc-custom-size" class="e-inp" inputmode="numeric" placeholder="Tam. pallet (ex: 36)" min="0" oninput="calcRecalc()" style="font-size:18px;text-align:center;padding:7px;width:100%;">
-    </div>
-
-    <!-- Fórmula: PALLETS × TAM + AVULSOS — grid garante lado-a-lado no mobile -->
-    <div style="display:grid;grid-template-columns:1fr auto auto 1fr;align-items:end;gap:6px;margin-bottom:8px;">
-      <div>
-        <div class="det-lbl" style="margin-bottom:2px;text-align:center;">PALLETS</div>
-        <input type="number" id="calc-pallets" class="e-inp" inputmode="numeric" placeholder="0" min="0" oninput="calcRecalc()" style="font-size:22px;font-weight:900;text-align:center;padding:7px 4px;width:100%;">
-      </div>
-      <div style="text-align:center;padding-bottom:8px;">
-        <div style="font-size:16px;color:var(--tx3);font-weight:700;">×</div>
-        <span id="calc-tam-badge" style="font-size:10px;font-weight:800;color:var(--az);background:var(--az4);border-radius:4px;padding:1px 5px;border:1px solid var(--az3);display:block;margin-top:2px;white-space:nowrap;">—</span>
-      </div>
-      <div style="font-size:18px;color:var(--tx3);font-weight:700;padding-bottom:12px;text-align:center;">+</div>
-      <div>
-        <div class="det-lbl" style="margin-bottom:2px;text-align:center;">AVULSOS</div>
-        <input type="number" id="calc-avulso" class="e-inp" inputmode="numeric" placeholder="0" min="0" oninput="calcRecalc()" style="font-size:22px;font-weight:900;text-align:center;padding:7px 4px;width:100%;">
-      </div>
-    </div>
-
-    <!-- Total -->
-    <div class="calc-total-box" id="calc-total-box" style="margin-bottom:8px;padding:7px 14px;">
-      <span class="calc-total-lbl">Total</span>
-      <span class="calc-total-num" id="calc-total-num" style="font-size:26px;">—</span>
-    </div>
-
-    <!-- Botões -->
-    <div style="display:flex;gap:8px;">
-      <button style="flex:1;border:none;border-radius:var(--rs);padding:11px;font-size:14px;font-weight:800;cursor:pointer;background:#f1f5f9;color:var(--tx2);" onclick="fecharModal('modal-calc')">Fechar</button>
-      <button class="cb-usar" id="calc-usar-btn" onclick="calcUsar()" disabled style="flex:2;margin:0;padding:11px;font-size:14px;">Usar resultado</button>
+    <div class="cdisp"><div class="cexpr" id="calc-expr">&nbsp;</div><div class="cres" id="calc-res">0</div>
+      <div class="cdif" id="calc-dif" style="display:none;"></div></div>
+    <div class="cgrid"><button class="ckey k-fn" onclick="calcKey('C')">C</button><button class="ckey k-fn" onclick="calcKey('P')">( )</button><button class="ckey k-fn" onclick="calcKey('%')">%</button><button class="ckey k-op" onclick="calcKey('/')">÷</button><button class="ckey " onclick="calcKey('7')">7</button><button class="ckey " onclick="calcKey('8')">8</button><button class="ckey " onclick="calcKey('9')">9</button><button class="ckey k-op" onclick="calcKey('*')">×</button><button class="ckey " onclick="calcKey('4')">4</button><button class="ckey " onclick="calcKey('5')">5</button><button class="ckey " onclick="calcKey('6')">6</button><button class="ckey k-op" onclick="calcKey('-')">−</button><button class="ckey " onclick="calcKey('1')">1</button><button class="ckey " onclick="calcKey('2')">2</button><button class="ckey " onclick="calcKey('3')">3</button><button class="ckey k-op" onclick="calcKey('+')">+</button><button class="ckey k-fn" onclick="calcKey('B')">⌫</button><button class="ckey " onclick="calcKey('0')">0</button><button class="ckey " onclick="calcKey('.')">,</button><button class="ckey k-eq" onclick="calcKey('=')">=</button></div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="ckey k-dif" id="calc-dif-btn" onclick="calcToggleDif()" style="flex:1;">Dif.</button>
+      <button class="cb-usar" id="calc-usar-btn" onclick="calcUsar()" disabled style="flex:3;margin:0;padding:12px;font-size:14px;">Usar resultado</button>
     </div>
   </div>
 </div>
@@ -1216,7 +1190,7 @@ function renderItem(p){
           Adicionar contagem
         </button>
         <button class="btn-calc" onclick="abrirCalc('${p.id}')">
-          🧮 Calculadora de Paletes
+          🧮 Calculadora
         </button>
         ${somaHtml}
       </div>
@@ -2325,85 +2299,121 @@ function _fallbackCopy(txt){
 // CALCULADORA DE PALLET (simplificada)
 // ═══════════════════════════════════════════════════
 let _calcTargetId=null;
-let _calcPalletSize=0;
-let _calcIsCustom=false;
+
+let _calcExpr='', _calcDif=false;
+
+function calcAvaliar(expr){
+  let t=expr.match(/\d+(?:\.\d*)?|\.\d+|[-+*/()%]/g)||[];
+  while(t.length&&/^[-+*/(]$/.test(t[t.length-1])) t.pop();
+  if(!t.length) return null;
+  let open=0; t.forEach(x=>{if(x==='(')open++;else if(x===')')open--;});
+  while(open-->0) t.push(')');
+  let i=0;
+  function expr_(){
+    let l=term();
+    while(t[i]==='+'||t[i]==='-'){
+      const op=t[i++]; const r=term();
+      const rv=r.pct?l.v*r.v:r.v;
+      l={v:op==='+'?l.v+rv:l.v-rv,pct:false};
+    }
+    return l;
+  }
+  function term(){
+    let l=unary();
+    while(t[i]==='*'||t[i]==='/'){
+      const op=t[i++]; const r=unary();
+      if(op==='/'&&r.v===0) throw new Error('div0');
+      l={v:op==='*'?l.v*r.v:l.v/r.v,pct:false};
+    }
+    return l;
+  }
+  function unary(){
+    if(t[i]==='-'){i++;const f=unary();return {v:-f.v,pct:f.pct};}
+    if(t[i]==='+'){i++;return unary();}
+    let v;
+    if(t[i]==='('){i++;v=expr_().v;if(t[i]!==')')throw new Error('x');i++;}
+    else{ if(t[i]===undefined||!/^[\d.]/.test(t[i]))throw new Error('x'); v=parseFloat(t[i++]); }
+    let pct=false;
+    while(t[i]==='%'){i++;v/=100;pct=true;}
+    return {v,pct};
+  }
+  try{
+    const r=expr_(); if(i!==t.length) return NaN;
+    return Math.round(r.v*1e4)/1e4;
+  }catch(e){return NaN;}
+}
+
+function calcRender(){
+  const disp=_calcExpr.replace(/\*/g,'×').replace(/\//g,'÷').replace(/-/g,'−').replace(/\./g,',');
+  document.getElementById('calc-expr').innerHTML=disp||'&nbsp;';
+  const r=calcAvaliar(_calcExpr);
+  const resEl=document.getElementById('calc-res'), btn=document.getElementById('calc-usar-btn');
+  const dif=document.getElementById('calc-dif');
+  if(r===null){resEl.textContent='0';btn.disabled=true;}
+  else if(isNaN(r)||!isFinite(r)){resEl.textContent='Erro';btn.disabled=true;}
+  else {resEl.textContent=fmt(r);btn.disabled=r<0;}
+  const p=PRODS.find(x=>x.id===_calcTargetId);
+  const mostrar=_calcDif&&FASE===1&&p&&r!==null&&!isNaN(r);
+  dif.style.display=mostrar?'block':'none';
+  if(mostrar){
+    const d=Math.round((r-p.qtde_sistema)*1e4)/1e4;
+    dif.style.color=d===0?'var(--vd)':d>0?'var(--vd)':'var(--vm)';
+    dif.textContent=d===0?`= Sistema (${fmt(p.qtde_sistema)})`:`Dif. vs Sistema (${fmt(p.qtde_sistema)}): ${d>0?'+':''}${fmt(d)}`;
+  }
+}
+
+function calcKey(k){
+  let e=_calcExpr; const last=e.slice(-1);
+  const isOp=c=>'+-*/'.includes(c);
+  if(k==='C') e='';
+  else if(k==='B') e=e.slice(0,-1);
+  else if(k==='='){
+    const r=calcAvaliar(e);
+    if(r!==null&&!isNaN(r)&&isFinite(r)) e=String(r).replace('-','-');
+  }
+  else if(k==='P'){
+    const open=(e.match(/\(/g)||[]).length-(e.match(/\)/g)||[]).length;
+    if(open>0&&last&&!isOp(last)&&last!=='(') e+=')';
+    else e+=(last&&(/[\d.)%]/.test(last))?'*(':'(');
+  }
+  else if(isOp(k)){
+    if(!e){ if(k==='-') e='-'; }
+    else if(isOp(last)||last==='('){ if(last==='('&&k!=='-'){} else if(isOp(last)){e=e.slice(0,-1)+k;} else e+=k; }
+    else e+=k;
+  }
+  else if(k==='%'){ if(last&&/[\d)%]/.test(last)) e+='%'; }
+  else if(k==='.'){
+    const cur=e.split(/[-+*/()%]/).pop();
+    if(!cur.includes('.')) e+=(cur===''?(/[)%]/.test(last)?'*0.':'0.'):'.');
+  }
+  else { // dígito
+    if(last&&/[)%]/.test(last)) e+='*';
+    e+=k;
+  }
+  _calcExpr=e; calcRender();
+}
+
+function calcToggleDif(){
+  if(FASE!==1){toast('Dif. indisponível na recontagem (contagem cega)','');return;}
+  _calcDif=!_calcDif;
+  document.getElementById('calc-dif-btn').classList.toggle('on',_calcDif);
+  calcRender();
+}
 
 function abrirCalc(id){
-  _calcTargetId=id;
-  _calcPalletSize=0;
-  _calcIsCustom=false;
-  const fi=document.getElementById('calc-pallets');
-  const fa=document.getElementById('calc-avulso');
-  const fw=document.getElementById('calc-custom-wrap');
-  const fs=document.getElementById('calc-custom-size');
-  if(fi) fi.value='';
-  if(fa) fa.value='';
-  if(fw) fw.style.display='none';
-  if(fs) fs.value='';
-  document.querySelectorAll('.calc-preset').forEach(b=>b.classList.remove('sel'));
-  document.getElementById('calc-total-num').textContent='—';
-  document.getElementById('calc-usar-btn').disabled=true;
-  const badge=document.getElementById('calc-tam-badge');
-  if(badge) badge.textContent='—';
+  _calcTargetId=id; _calcExpr=''; _calcDif=false;
+  const p=PRODS.find(x=>x.id===id);
+  document.getElementById('calc-item').textContent=p?`${p.id} · ${p.nome}`:'';
+  const bd=document.getElementById('calc-dif-btn');
+  bd.classList.remove('on'); bd.style.display=FASE===1?'':'none';
+  calcRender();
   abrirModal('modal-calc');
 }
 
-function selecionarPallet(size,unit){
-  _calcPalletSize=size;
-  _calcIsCustom=false;
-  document.getElementById('calc-custom-wrap').style.display='none';
-  document.querySelectorAll('.calc-preset').forEach(b=>b.classList.remove('sel'));
-  const key=size+unit;
-  const btn=document.querySelector(`.calc-preset[data-ps="${key}"]`);
-  if(btn) btn.classList.add('sel');
-  const badge=document.getElementById('calc-tam-badge');
-  if(badge) badge.textContent=size;
-  calcRecalc();
-  const fi=document.getElementById('calc-pallets');
-  if(fi) fi.focus();
-}
-
-function ativarCustomPallet(){
-  _calcIsCustom=true;
-  _calcPalletSize=0;
-  document.getElementById('calc-custom-wrap').style.display='block';
-  document.querySelectorAll('.calc-preset').forEach(b=>b.classList.remove('sel'));
-  document.getElementById('calc-preset-outro').classList.add('sel');
-  const badge=document.getElementById('calc-tam-badge');
-  if(badge) badge.textContent='?';
-  calcRecalc();
-  setTimeout(()=>{document.getElementById('calc-custom-size').focus();},60);
-}
-
-function calcRecalc(){
-  let sz=_calcPalletSize;
-  if(_calcIsCustom){
-    sz=parseInt(document.getElementById('calc-custom-size').value)||0;
-    const badge=document.getElementById('calc-tam-badge');
-    if(badge) badge.textContent=sz||'?';
-  }
-  const pal=parseInt(document.getElementById('calc-pallets').value)||0;
-  const av=parseInt(document.getElementById('calc-avulso').value)||0;
-  const total=pal*sz+av;
-  const numEl=document.getElementById('calc-total-num');
-  const btn=document.getElementById('calc-usar-btn');
-  if(total>0){
-    numEl.textContent=fmt(total);
-    btn.disabled=false;
-  } else {
-    numEl.textContent='—';
-    btn.disabled=true;
-  }
-}
-
 function calcUsar(){
-  let sz=_calcPalletSize;
-  if(_calcIsCustom) sz=parseInt(document.getElementById('calc-custom-size').value)||0;
-  const pal=parseInt(document.getElementById('calc-pallets').value)||0;
-  const av=parseInt(document.getElementById('calc-avulso').value)||0;
-  const total=pal*sz+av;
-  if(total<=0) return;
-  const val=String(total);
+  const r=calcAvaliar(_calcExpr);
+  if(r===null||isNaN(r)||!isFinite(r)||r<0) return;
+  const val=String(r);
   fecharModal('modal-calc');
   if(!_calcTargetId) return;
   const ents=entAtual(_calcTargetId);
@@ -2418,6 +2428,17 @@ function calcUsar(){
     upEntrada(_calcTargetId,ents.length-1,val);
   }
 }
+
+// Teclado físico
+document.addEventListener('keydown',function(e){
+  if(!document.getElementById('modal-calc').classList.contains('show')) return;
+  const k=e.key;
+  if(/^[0-9+\-*/%]$/.test(k)) calcKey(k);
+  else if(k===','||k==='.') calcKey('.');
+  else if(k==='Enter'||k==='='){e.preventDefault();calcKey('=');}
+  else if(k==='Backspace') calcKey('B');
+  else if(k==='(' ||k===')') calcKey('P');
+});
 
 // ═══════════════════════════════════════════════════
 // INIT — RESTAURA SESSÃO SALVA
