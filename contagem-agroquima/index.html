@@ -488,6 +488,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
     <div class="mhandle"></div>
     <h3 id="m-titulo">📋 Dados do Inventário</h3>
     <div class="mfield"><label>Número do Inventário</label><input type="text" id="m-num" placeholder="Ex: 5764" inputmode="numeric"></div>
+    <div class="mfield"><label>Nome da filial (ex.: UBR)</label><input type="text" id="m-filial" placeholder="Opcional — sai no cabeçalho dos PDFs"></div>
     <div class="mfield"><label>Data</label><input type="date" id="m-data"></div>
     <div class="mfield"><label>Contagem</label><input type="text" id="m-cont" value="1ª Contagem"></div>
     <div class="mfield"><label>Responsável</label><input type="text" id="m-resp" placeholder="Nome completo"></div>
@@ -583,6 +584,17 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
     <h3>📄 Gerar Divergências</h3>
     <p style="font-size:12px;color:var(--tx2);margin-bottom:12px;line-height:1.5;">Gera o PDF sem fechar nem avançar a contagem. A 1ª contagem já compara com a quantidade do sistema.</p>
     <div class="mbtns" style="flex-direction:column;gap:8px;">
+      <div id="gd-fech" style="display:none;">
+        <button class="mbtn-ok" style="width:100%;margin-bottom:8px;" onclick="gerarFolhasModal('todas')">📚 PDF único: Contagens 1, 2, 3 + Conferência</button>
+        <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;">PDF individual</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <button class="mbtn-ok am" onclick="gerarFolhasModal('c1')">Contagem 1</button>
+          <button class="mbtn-ok am" onclick="gerarFolhasModal('c2')">Contagem 2</button>
+          <button class="mbtn-ok am" onclick="gerarFolhasModal('c3')">Contagem 3</button>
+          <button class="mbtn-ok am" onclick="gerarFolhasModal('conf')">Conferência</button>
+        </div>
+        <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;">Relatório analítico (faltando × sobrando)</div>
+      </div>
       <div id="gd-r1"><div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">1ª Contagem</div>
       <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(1,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(1,'xlsx')">📊 Excel</button></div></div>
       <div id="gd-r2"><div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">2ª Contagem</div>
@@ -738,6 +750,8 @@ function parseNumeroPtBr(v){
 // Valores como "11,00" / "323,8100" viram número (zeros à direita ignorados).
 function processarInventario(mat,filename){
   const h=(mat[0]||[]).map(x=>String(x).toUpperCase().replace(/[^A-Z]/g,''));
+  const iUnd=h.findIndex(x=>x==='UND'||x==='UNIDADE'||x==='UN'||x==='UNID');
+  const iApr=h.findIndex(x=>x.startsWith('APRESENT'));
   if(h[6]!=='PRODUTO'||h[7]!=='NOME'||!h[8].startsWith('QTDEESTOQUE')) return false;
   const prods=[]; let fil='',inv='';
   RAW={rows:mat.slice(1).filter(r=>r.some(x=>x!=='')).map(r=>r.slice(0,20))};
@@ -750,11 +764,15 @@ function processarInventario(mat,filename){
     fil=fil||String(r[1]||'').trim().replace(/\.0+$/,'');
     inv=inv||String(r[2]||'').trim().replace(/\.0+$/,'');
     prods.push({id,nome,linha:String(r[3]||'SEM LINHA').trim(),
+      und:iUnd>=0?String(r[iUnd]||'').trim():'',apres:iApr>=0?String(r[iApr]||'').trim():'',
       qtde_sistema:Math.round(q*1e4)/1e4,custo:Math.round(parseNumeroPtBr(r[18])*1e4)/1e4});
   });
   if(!prods.length){toast('Nenhum produto encontrado','err');return true;}
   ativarPainel(prods,fil?'Filial '+fil:filename.replace(/\.[^.]+$/,'').slice(0,14).toUpperCase());
-  if(inv){META.num=inv;atualizarHdr();salvarEstado();}
+  if(inv){META.num=inv;}
+  const mdh=String(filename).match(/(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\d{2}/);
+  if(mdh) META.dh=`${mdh[3]}/${mdh[2]}/${mdh[1]} - ${mdh[4]}:${mdh[5]}`;
+  atualizarHdr();salvarEstado();
   return true;
 }
 
@@ -1057,6 +1075,7 @@ function fecharInventarioTotal(){
 
 function prepGerdiv(){
   ['gd-r1','gd-r2'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display=FECHADO?'none':'';});
+  document.getElementById('gd-fech').style.display=FECHADO?'block':'none';
   abrirModal('modal-gerdiv');
 }
 function gerarDivisao(n,fmtSaida){
@@ -1552,6 +1571,7 @@ function abrirModalInv(contLabel,titulo,btnLabel,callback){
   document.getElementById('m-cont').value=contLabel;
   if(META.num) document.getElementById('m-num').value=META.num;
   if(META.resp) document.getElementById('m-resp').value=META.resp;
+  document.getElementById('m-filial').value=(filialInfo&&filialInfo.nome)||'';
   document.getElementById('m-btn-ok').textContent=btnLabel;
   _onGerarPDF=callback;
   abrirModal('modal-inv');
@@ -1564,6 +1584,7 @@ function confirmarGerarPDF(){
     cont:document.getElementById('m-cont').value.trim()||'Contagem',
     resp:document.getElementById('m-resp').value.trim()
   };
+  filialInfo.nome=document.getElementById('m-filial').value.trim();
   META.num=meta.num; META.resp=meta.resp; atualizarHdr();
   salvarEstado();
   fecharModal('modal-inv');
@@ -1961,39 +1982,77 @@ function gerarPDF_C3_Relatorio(meta){
     });
   });
 
-  // ── Seção 2: com divergência (tabela detalhada) ───
-  let rowsDiv='';
-  byLine(divItems).forEach(([linha,items])=>{
-    const linhaLbl=linha.replace(/^LINHA\s*/i,'');
-    rowsDiv+=`<tr class="lhdr"><td colspan="9">${linhaLbl}</td></tr>`;
-    let subTotal=0;
-    items.forEach(a=>{
-      subTotal+=a.valorDiv;
-      const dCls=a.diff>0?'pos':'neg';
-      const dStr=(a.diff>0?'+':'')+fmt(a.diff);
-      rowsDiv+=`<tr class="row-div">
-        <td class="pc"><span class="cod">${a.p.id}</span></td>
-        <td>${a.p.nome}${a.obs?`<br><span style="font-size:6.5pt;color:#666;font-style:italic;">${a.obs}</span>`:''}</td>
-        <td class="cc">${fmt(a.p.qtde_sistema)}</td>
-        <td class="cc">${a.s1!==null?fmt(a.s1):'—'}</td>
-        <td class="cc">${a.s2!==null?fmt(a.s2):'—'}</td>
-        <td class="cc blue" style="font-weight:800;">${a.s3!==null?fmt(a.s3):a.s2!==null?fmt(a.s2):fmt(a.s1)}</td>
-        <td class="cc ${dCls}" style="font-weight:900;">${dStr}</td>
-        <td class="cc">${a.custo>0?fmtMoeda(a.custo):'—'}</td>
-        <td class="cc neg" style="font-weight:900;">${a.custo>0?fmtMoeda(a.valorDiv):'—'}</td>
-      </tr>`;
+  // ── Seção 2: divergências separadas em FALTANDO (a menor) e SOBRANDO (a maior) ───
+  const faltaItems=divItems.filter(a=>a.diff<0);
+  const sobraItems=divItems.filter(a=>a.diff>0);
+  const totalFalta=faltaItems.reduce((s,a)=>s+a.valorDiv,0);
+  const totalSobra=sobraItems.reduce((s,a)=>s+a.valorDiv,0);
+  const saldoLiq=totalSobra-totalFalta;
+  const qtdFalta=faltaItems.reduce((s,a)=>s+Math.abs(a.diff),0);
+  const qtdSobra=sobraItems.reduce((s,a)=>s+a.diff,0);
+  const pFalta=(totalFalta+totalSobra)>0?Math.round(totalFalta/(totalFalta+totalSobra)*100):50;
+
+  function buildDivRows(items,tipo){
+    const cor=tipo==='falta'?{tot:'#FEE2E2',txt:'#7f1d1d',sub:'#FEF3C7',subt:'#92400e'}:{tot:'#DCFCE7',txt:'#14532d',sub:'#ECFDF5',subt:'#166534'};
+    let rows='';
+    byLine(items).forEach(([linha,its])=>{
+      const linhaLbl=linha.replace(/^LINHA\s*/i,'');
+      rows+=`<tr class="lhdr"><td colspan="9">${linhaLbl}</td></tr>`;
+      let subTotal=0;
+      its.forEach(a=>{
+        subTotal+=a.valorDiv;
+        const dCls=a.diff>0?'pos':'neg';
+        const dStr=(a.diff>0?'+':'')+fmt(a.diff);
+        rows+=`<tr class="${tipo==='falta'?'row-div':''}"${tipo==='sobra'?' style="background:#f0fdf4;"':''}>
+          <td class="pc"><span class="cod">${a.p.id}</span></td>
+          <td>${a.p.nome}${a.obs?`<br><span style="font-size:6.5pt;color:#666;font-style:italic;">${a.obs}</span>`:''}</td>
+          <td class="cc">${fmt(a.p.qtde_sistema)}</td>
+          <td class="cc">${a.s1!==null?fmt(a.s1):'—'}</td>
+          <td class="cc">${a.s2!==null?fmt(a.s2):'—'}</td>
+          <td class="cc blue" style="font-weight:800;">${a.s3!==null?fmt(a.s3):a.s2!==null?fmt(a.s2):fmt(a.s1)}</td>
+          <td class="cc ${dCls}" style="font-weight:900;">${tipo==='falta'?'▼ ':'▲ '}${dStr}</td>
+          <td class="cc">${a.custo>0?fmtMoeda(a.custo):'—'}</td>
+          <td class="cc ${dCls}" style="font-weight:900;">${a.custo>0?fmtMoeda(a.valorDiv):'—'}</td>
+        </tr>`;
+      });
+      if(subTotal>0) rows+=`<tr style="background:${cor.sub};">
+        <td colspan="7" style="text-align:right;font-size:7.5pt;font-weight:800;color:${cor.subt};padding:2mm;">Subtotal ${linhaLbl}:</td>
+        <td colspan="2" class="cc" style="font-weight:900;color:${cor.subt};">${fmtMoeda(subTotal)}</td></tr>`;
     });
-    if(subTotal>0){
-      rowsDiv+=`<tr style="background:#FEF3C7;">
-        <td colspan="7" style="text-align:right;font-size:7.5pt;font-weight:800;color:#92400e;padding:2mm;">Subtotal ${linhaLbl}:</td>
-        <td colspan="2" class="cc" style="font-weight:900;color:#92400e;">${fmtMoeda(subTotal)}</td>
-      </tr>`;
-    }
-  });
-  rowsDiv+=`<tr style="background:#FEE2E2;page-break-inside:avoid;">
-    <td colspan="7" style="text-align:right;font-size:9pt;font-weight:900;padding:3mm;color:#7f1d1d;">IMPACTO FINANCEIRO TOTAL DAS DIVERGÊNCIAS:</td>
-    <td colspan="2" class="cc neg" style="font-size:12pt;font-weight:900;">${fmtMoeda(totalImpacto)}</td>
-  </tr>`;
+    const tot=tipo==='falta'?totalFalta:totalSobra;
+    rows+=`<tr style="background:${cor.tot};page-break-inside:avoid;">
+      <td colspan="7" style="text-align:right;font-size:9pt;font-weight:900;padding:3mm;color:${cor.txt};">${tipo==='falta'?'TOTAL FALTANTE (DIVERGÊNCIA A MENOR)':'TOTAL SOBRANTE (DIVERGÊNCIA A MAIOR)'}:</td>
+      <td colspan="2" class="cc ${tipo==='falta'?'neg':'pos'}" style="font-size:12pt;font-weight:900;">${fmtMoeda(tot)}</td></tr>`;
+    return rows;
+  }
+  const rowsFalta=buildDivRows(faltaItems,'falta');
+  const rowsSobra=buildDivRows(sobraItems,'sobra');
+  const THEAD=cor=>`<thead><tr style="background:${cor};">
+    <th style="width:6%;">CÓD</th><th style="width:20%;">PRODUTO</th>
+    <th class="c" style="width:8%;">SISTEMA</th><th class="c" style="width:8%;">1ª CONT.</th>
+    <th class="c" style="width:8%;">2ª CONT.</th><th class="c" style="width:8%;">3ª / FINAL</th>
+    <th class="c" style="width:10%;">DIVERGÊNCIA</th><th class="c" style="width:12%;">CUSTO UNIT.</th>
+    <th class="c" style="width:13%;">VALOR</th></tr></thead>`;
+  const PAINEL=`
+  <div style="display:flex;gap:3mm;margin:3mm 0;">
+    <div style="flex:1;border:1.5pt solid #fca5a5;background:#fee2e2;border-radius:4pt;padding:3mm;text-align:center;">
+      <div style="font-size:7pt;font-weight:800;color:#991b1b;">▼ FALTANDO · ${faltaItems.length} ITEM(NS)</div>
+      <div style="font-size:15pt;font-weight:900;color:#dc2626;">${fmtMoeda(totalFalta)}</div>
+      <div style="font-size:6.5pt;color:#991b1b;">${fmt(qtdFalta)} un. a menos</div></div>
+    <div style="flex:1;border:1.5pt solid #86efac;background:#dcfce7;border-radius:4pt;padding:3mm;text-align:center;">
+      <div style="font-size:7pt;font-weight:800;color:#166534;">▲ SOBRANDO · ${sobraItems.length} ITEM(NS)</div>
+      <div style="font-size:15pt;font-weight:900;color:#16a34a;">${fmtMoeda(totalSobra)}</div>
+      <div style="font-size:6.5pt;color:#166534;">${fmt(qtdSobra)} un. a mais</div></div>
+    <div style="flex:1;border:1.5pt solid #cbd5e1;background:#f8fafc;border-radius:4pt;padding:3mm;text-align:center;">
+      <div style="font-size:7pt;font-weight:800;color:#475569;">SALDO LÍQUIDO (sobra − falta)</div>
+      <div style="font-size:15pt;font-weight:900;color:${saldoLiq<0?'#dc2626':'#16a34a'};">${saldoLiq<0?'−':'+'}${fmtMoeda(Math.abs(saldoLiq))}</div>
+      <div style="font-size:6.5pt;color:#64748b;">informativo — não compensa as faltas</div></div>
+  </div>
+  <div style="height:5mm;border-radius:3pt;overflow:hidden;display:flex;border:0.5pt solid #cbd5e1;margin-bottom:1mm;">
+    <div style="width:${pFalta}%;background:#ef4444;color:#fff;font-size:6.5pt;font-weight:800;text-align:center;line-height:5mm;">${pFalta>=12?pFalta+'% falta':''}</div>
+    <div style="width:${100-pFalta}%;background:#22c55e;color:#fff;font-size:6.5pt;font-weight:800;text-align:center;line-height:5mm;">${100-pFalta>=12?(100-pFalta)+'% sobra':''}</div>
+  </div>
+  <div style="font-size:6.5pt;color:#64748b;margin-bottom:3mm;">Proporção do valor das divergências (faltas × sobras). O valor de perda é a soma <b>apenas dos itens faltantes</b>; as sobras são totalizadas à parte.</div>`;
 
   const CSS_EXTRA=`
   .methodology{background:#f8fafc;border:0.5pt solid #e2e8f0;border-radius:4pt;padding:3mm 4mm;margin-bottom:4mm;font-size:7.5pt;color:#334155;line-height:1.65;}
@@ -2009,7 +2068,7 @@ function gerarPDF_C3_Relatorio(meta){
   <div class="ph-l">
     <h1>RELATÓRIO FINAL DE INVENTÁRIO DE ESTOQUE</h1>
     <div style="font-size:9pt;font-weight:800;color:${divItems.length?'#dc2626':'#16a34a'};margin-top:1mm;">
-      ${divItems.length?`⚠ ${divItems.length} ITEM(NS) COM DIVERGÊNCIA — IMPACTO: ${fmtMoeda(totalImpacto)}`:'✓ INVENTÁRIO SEM DIVERGÊNCIAS'}
+      ${divItems.length?`⚠ ${divItems.length} ITEM(NS) COM DIVERGÊNCIA — FALTANDO: ${fmtMoeda(totalFalta)} · SOBRANDO: ${fmtMoeda(totalSobra)}`:'✓ INVENTÁRIO SEM DIVERGÊNCIAS'}
     </div>
     <div class="meta">
       <b>Filial:</b> ${filialInfo.tag||'—'} &nbsp;&nbsp;
@@ -2036,7 +2095,7 @@ function gerarPDF_C3_Relatorio(meta){
   ${FECHADO?'Inventário fechado: as quantidades da <b>2ª e 3ª Contagem</b> foram consolidadas a partir das quantidades apuradas na <b>1ª Contagem</b>.':`Itens com divergência foram submetidos a <b>2ª Contagem independente</b>; os que permaneceram com divergência passaram por <b>3ª Contagem de desempate</b> (${nC3scope} item${nC3scope!==1?'s':''}).`}
   ${divItems.length===0
     ?'<b>Resultado: nenhuma divergência registrada ao final do processo.</b>'
-    :`Ao final do processo, <b>${divItems.length} item(ns)</b> permanece(m) com divergência registrada. Impacto financeiro apurado: <b>${fmtMoeda(totalImpacto)}</b>${valorTotalSist>0?` sobre valor total de estoque de <b>${fmtMoeda(valorTotalSist)}</b>`:''}.`}
+    :`Ao final do processo, <b>${divItems.length} item(ns)</b> permanece(m) com divergência registrada. Valor faltante (a menor): <b>${fmtMoeda(totalFalta)}</b> · valor sobrante (a maior): <b>${fmtMoeda(totalSobra)}</b>${valorTotalSist>0?` sobre valor total de estoque de <b>${fmtMoeda(valorTotalSist)}</b>`:''}.`}
 </div>
 
 <div class="summ">
@@ -2044,7 +2103,8 @@ function gerarPDF_C3_Relatorio(meta){
   <div class="schip sc-ok">✓ ${okItems.length} sem divergência</div>
   ${divItems.length?`<div class="schip sc-div">⚠ ${divItems.length} com divergência</div>`:''}
   ${naoContados.length?`<div class="schip" style="background:#f8fafc;border:1pt solid #cbd5e1;color:#64748b;">◌ ${naoContados.length} não contado(s)</div>`:''}
-  ${totalImpacto>0?`<div class="schip sc-div">💰 Impacto: ${fmtMoeda(totalImpacto)}</div>`:''}
+  ${totalFalta>0?`<div class="schip sc-div">▼ Faltando: ${fmtMoeda(totalFalta)}</div>`:''}
+  ${totalSobra>0?`<div class="schip sc-ok">▲ Sobrando: ${fmtMoeda(totalSobra)}</div>`:''}
   ${valorTotalSist>0?`<div class="schip sc-tot">Valor total sistema: ${fmtMoeda(valorTotalSist)}</div>`:''}
 </div>
 
@@ -2069,27 +2129,18 @@ function gerarPDF_C3_Relatorio(meta){
 <!-- ══ SEÇÃO 2: COM DIVERGÊNCIA ══════════════════════ -->
 ${divItems.length?`
 <div class="sec-sep">
-  <div class="sec-title" style="color:#dc2626;">⚠ SEÇÃO 2 — ITENS COM DIVERGÊNCIA (${divItems.length})</div>
+  <div class="sec-title" style="color:#dc2626;">⚠ SEÇÃO 2 — DIVERGÊNCIAS (${divItems.length}): FALTANDO × SOBRANDO</div>
   <div class="sec-sub">
-    Itens abaixo apresentaram divergência ao final de todas as contagens realizadas.
-    A coluna <b>FINAL</b> é a quantidade efetivamente apurada após o processo completo.
-    Colunas 1ª/2ª mostram contagens anteriores para rastreabilidade.
-    O <b>Impacto Financeiro</b> é calculado sobre o custo unitário do sistema.
+    Itens que apresentaram divergência ao final de todas as contagens. A coluna <b>3ª / FINAL</b> é a quantidade apurada;
+    o valor é calculado sobre o custo unitário do sistema.
   </div>
-  <table>
-  <thead><tr style="background:#dc2626;">
-    <th style="width:6%;">CÓD</th>
-    <th style="width:20%;">PRODUTO</th>
-    <th class="c" style="width:8%;">SISTEMA</th>
-    <th class="c" style="width:8%;">1ª CONT.</th>
-    <th class="c" style="width:8%;">2ª CONT.</th>
-    <th class="c" style="width:8%;">3ª / FINAL</th>
-    <th class="c" style="width:9%;">DIVERGÊNCIA</th>
-    <th class="c" style="width:12%;">CUSTO UNIT.</th>
-    <th class="c" style="width:13%;">IMPACTO FINANC.</th>
-  </tr></thead>
-  <tbody>${rowsDiv}</tbody>
-  </table>
+  ${PAINEL}
+  ${faltaItems.length?`
+  <div class="sec-title" style="color:#dc2626;font-size:10.5pt;margin-top:3mm;">▼ 2A — FALTANDO (divergência a menor) · ${faltaItems.length} item(ns) · ${fmtMoeda(totalFalta)}</div>
+  <table>${THEAD('#dc2626')}<tbody>${rowsFalta}</tbody></table>`:''}
+  ${sobraItems.length?`
+  <div class="sec-title" style="color:#16a34a;font-size:10.5pt;margin-top:6mm;page-break-before:${faltaItems.length?'auto':'avoid'};">▲ 2B — SOBRANDO (divergência a maior) · ${sobraItems.length} item(ns) · ${fmtMoeda(totalSobra)}</div>
+  <table>${THEAD('#16a34a')}<tbody>${rowsSobra}</tbody></table>`:''}
 </div>`:`
 <div class="sec-sep">
   <div class="sec-title" style="color:#16a34a;">✓ NENHUMA DIVERGÊNCIA REGISTRADA</div>
@@ -2121,6 +2172,102 @@ ${divItems.length?`
 </body></html>`;
 
   abrirJanelaPDF(html,'Relatório Final de Inventário');
+}
+
+// ═══════════════════════════════════════════════════
+// FOLHAS NO LAYOUT DO SISTEMA (Contagem 1/2/3 + Conferência)
+// ═══════════════════════════════════════════════════
+function gerarFolhasModal(which){
+  fecharModal('modal-gerdiv');
+  const titulo={todas:'Contagens 1, 2, 3 + Conferência',c1:'Contagem 1',c2:'Contagem 2',c3:'Contagem 3',conf:'Conferência'}[which];
+  abrirModalInv(titulo,'📄 '+titulo,'Gerar PDF',meta=>gerarFolhas(which,meta));
+}
+const _esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const _f2=n=>(Math.round(n*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function gerarFolhas(which,meta){
+  const logo=(document.querySelector('.hdr-logo img')||{}).src||'';
+  const num=meta.num&&meta.num!=='—'?meta.num:(META.num||'');
+  const nFil=(filialInfo.tag||'').replace(/\D/g,'');
+  const filial='Filial - '+(nFil||filialInfo.tag||'—')+(filialInfo.nome?' - '+filialInfo.nome:'');
+  let dh=META.dh;
+  if(!dh){const n=new Date(),z=x=>String(x).padStart(2,'0');dh=`${z(n.getDate())}/${z(n.getMonth()+1)}/${n.getFullYear()} - ${z(n.getHours())}:${z(n.getMinutes())}`;}
+  const resp=meta.resp||'';
+  const respHtml=resp?_esc(resp):'_________________________________';
+
+  const header=(titulo,cont)=>`<div class="hd"><img src="${logo}"><div class="tt">${titulo}</div></div>
+    <div class="mt"><div>Número: ${_esc(num)}<br>Filial&nbsp; ${_esc(filial.replace(/^Filial\s*/,''))}</div>
+    <div class="mr"><i>Data/Hora Inventário:</i>&nbsp; ${dh}<br>Contagem ${cont}<br>Responsável: ${respHtml}</div></div>`;
+  const footer=(n,t)=>`<div class="ft">AGROQUIMA PRODUTOS AGROPECUÁRIOS LTDA - Inventário de Estoque</div><div class="pn">Página ${n} de ${t}</div>`;
+  function paginar(items,primeira,demais){
+    const pg=[];let i=0;
+    pg.push(items.slice(0,primeira));i=primeira;
+    while(i<items.length){pg.push(items.slice(i,i+demais));i+=demais;}
+    return pg;
+  }
+  // Folha de contagem (1ª/2ª/3ª)
+  function folhaContagem(n){
+    let lista=PRODS;
+    if(n===2) lista=PRODS.filter(p=>{const v=contagemExport(p,1);return v!==null&&v!==p.qtde_sistema;});
+    if(n===3) lista=PRODS.filter(p=>{const v=contagemExport(p,2);return v!==null&&v!==p.qtde_sistema;});
+    const pgs=paginar(lista,26,31);
+    return pgs.map((rows,i)=>{
+      const trs=rows.map(p=>{const v=contagemExport(p,n);return `<tr><td class="pr">${_esc(p.id)} - ${_esc(p.nome)}</td><td class="c">${_esc(p.und)}</td><td>${_esc(p.apres)}</td><td class="q">${v===null?'':_f2(v)}</td><td class="q v">0,00</td></tr>`;}).join('');
+      return `<div class="pg">${i===0?header('INVENTÁRIO DE ESTOQUE',n):''}
+        <table class="t">${i===0?'<tr class="th"><th style="width:50%">PRODUTO</th><th style="width:7%">UND</th><th>APRESENTAÇÃO</th><th style="width:15%">DISPONÍVEL</th><th style="width:11%">VENCIDA</th></tr>':''}${trs}</table>
+        ${lista.length?'':'<div style="text-align:center;margin-top:30pt;color:#555">Nenhum item nesta contagem.</div>'}
+        ${footer(i+1,pgs.length)}</div>`;
+    }).join('');
+  }
+  // Conferência (final) com valor da divergência
+  function folhaConferencia(){
+    const its=PRODS.map(p=>{const v=contagemExport(p,3);return {p,v,d:v===null?0:Math.round((v-p.qtde_sistema)*1e4)/1e4};}).filter(a=>a.v!==null&&a.d!==0);
+    const falta=its.filter(a=>a.d<0),sobra=its.filter(a=>a.d>0);
+    const val=a=>Math.abs(a.d)*(a.p.custo||0);
+    const tF=falta.reduce((s,a)=>s+val(a),0),tS=sobra.reduce((s,a)=>s+val(a),0);
+    const uF=falta.reduce((s,a)=>s+Math.abs(a.d),0),uS=sobra.reduce((s,a)=>s+a.d,0);
+    const pF=(tF+tS)>0?Math.round(tF/(tF+tS)*100):50;
+    const ordem=its.slice().sort((a,b)=>(a.d<0?0:1)-(b.d<0?0:1));
+    const pgs=paginar(ordem,26,34);
+    const painel=`<div class="pan"><div class="bx">▼ FALTANDO · ${falta.length} item(ns)<b>${fmtMoeda(tF)}</b><small>${fmt(uF)} un. a menos</small></div>
+      <div class="bx">▲ SOBRANDO · ${sobra.length} item(ns)<b>${fmtMoeda(tS)}</b><small>${fmt(uS)} un. a mais</small></div>
+      <div class="bx">SALDO (sobra − falta)<b>${tS-tF<0?'−':'+'} ${fmtMoeda(Math.abs(tS-tF))}</b><small>informativo — não compensa as faltas</small></div></div>
+      <div class="br"><div style="width:${pF}%;background:#444"></div><div style="width:${100-pF}%;background:repeating-linear-gradient(45deg,#fff,#fff 3px,#bbb 3px,#bbb 5px)"></div></div>
+      <div class="nt">▼ falta · ▲ sobra. Valor = |diferença| × custo unitário. Perda apurada = soma apenas dos itens faltantes; sobras totalizadas à parte. Barra: ${pF}% falta (escuro) · ${100-pF}% sobra (hachurado).</div>`;
+    const ultima=pgs[pgs.length-1].length;
+    const painelSep=ultima>(pgs.length===1?14:22);
+    const total=pgs.length+(painelSep?1:0);
+    let out=pgs.map((rows,i)=>{
+      const trs=rows.map(a=>`<tr><td class="pr">${_esc(a.p.id)} - ${_esc(a.p.nome)}</td><td class="c">${_esc(a.p.und)}</td><td class="r">${_f2(a.p.qtde_sistema)}</td><td class="r">0,00</td><td class="r">${_f2(a.v)}</td><td class="r">0,00</td><td class="r"><b>${a.d>0?'+':''}${_f2(a.d)}</b></td><td class="r">${a.p.custo?_f2(a.p.custo):'—'}</td><td class="r"><b>${a.p.custo?_f2(val(a)):'—'}</b></td></tr>`).join('');
+      const th=i===0?`<tr class="th"><th rowspan="2" style="width:30%">PRODUTO</th><th rowspan="2">UNID.</th><th colspan="2" class="sb">Quantidades Informadas pelo Sistema</th><th colspan="2" class="sb">Quantidades Informadas pelo Responsável</th><th rowspan="2">DIFERENÇA</th><th rowspan="2" class="lt">CUSTO UNIT. (R$)</th><th rowspan="2" class="lt">VALOR DIVERG. (R$)</th></tr><tr class="th2"><th>DISPONÍVEL</th><th>VENCIDO</th><th>DISPONÍVEL</th><th>VENCIDO</th></tr>`:'';
+      const last=i===pgs.length-1;
+      return `<div class="pg">${i===0?header('INVENTÁRIO DE ESTOQUE - CONFERÊNCIA',3):''}<table class="t cf">${th}${trs}</table>
+        ${!its.length?'<div style="text-align:center;margin-top:30pt;color:#555">Nenhuma divergência.</div>':''}
+        ${last&&!painelSep?painel:''}${footer(i+1,total)}</div>`;
+    }).join('');
+    if(painelSep) out+=`<div class="pg"><div style="height:20pt"></div>${painel}${footer(total,total)}</div>`;
+    return out;
+  }
+  const CSS=`@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:8pt}
+.pg{width:595pt;height:842pt;padding:26pt 30pt 0;position:relative;page-break-after:always;overflow:hidden}
+.hd{display:flex;justify-content:space-between;align-items:flex-start}.hd img{height:44pt}.tt{font-size:13pt;font-weight:bold;margin:6pt 0 0 0}
+.mt{display:flex;justify-content:space-between;font-size:8.5pt;line-height:1.5;margin:8pt 0 5pt;padding-bottom:5pt;border-bottom:1.3pt solid #000}.mr{width:250pt}
+table.t{width:100%;border-collapse:collapse}.th th{background:#cfcfcf;font-weight:normal;font-size:9pt;padding:3pt 3pt;border:1pt solid #fff}
+.th2 th{background:#cfcfcf;font-weight:normal;font-size:7.5pt;padding:2pt}.sb{font-size:6.5pt!important;padding:1pt!important}.lt{background:#e4e4e4!important;font-size:7pt!important}
+td{font-size:7.5pt;padding:0 3pt;height:23pt;vertical-align:middle}table.cf td{height:17pt;font-size:7pt}
+td.pr{width:50%}table.cf td.pr{width:30%}td.c{text-align:center}td.r{text-align:right}
+td.q{text-align:right;font-weight:bold;font-size:8.5pt;border-bottom:0.8pt solid #000;padding-right:5pt}td.v{font-weight:normal;font-size:7.5pt}
+.ft{position:absolute;left:30pt;right:30pt;bottom:36pt;border-top:0.8pt solid #000;padding-top:2pt;font-size:5.5pt}.pn{position:absolute;right:30pt;bottom:18pt;font-size:7.5pt}
+.pan{display:flex;gap:8pt;margin-top:14pt}.bx{flex:1;border:1.3pt solid #000;padding:7pt;text-align:center;font-size:7.5pt}.bx b{display:block;font-size:13pt;margin:3pt 0}.bx small{font-size:6.5pt;color:#444}
+.br{height:9pt;display:flex;border:0.8pt solid #000;margin-top:9pt}.nt{font-size:6.5pt;color:#444;margin-top:5pt}`;
+  let body='';
+  if(which==='c1') body=folhaContagem(1);
+  else if(which==='c2') body=folhaContagem(2);
+  else if(which==='c3') body=folhaContagem(3);
+  else if(which==='conf') body=folhaConferencia();
+  else body=folhaContagem(1)+folhaContagem(2)+folhaContagem(3)+folhaConferencia();
+  const html=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Inventário ${_esc(num)} — ${which}</title><style>${CSS}</style></head><body>${body}</body></html>`;
+  abrirJanelaPDF(html,'PDF');
 }
 
 // ═══════════════════════════════════════════════════
