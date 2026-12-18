@@ -2718,7 +2718,7 @@ function gerarFolhas(which,meta){
   const header=(titulo,cont)=>`<img class="lg" src="${LOGO_PDF}"><div class="tt">${titulo}</div><div class="rl"></div>
     <div class="ml">Número: ${_esc(num)}<br>Filial&nbsp; ${_esc(filial)}</div>
     <div class="mr"><i>Data/Hora Inventário:</i>&nbsp; ${_esc(dData)}<span style="margin-left:24pt">- ${_esc(dHora||'')}</span><br>Contagem ${cont}<br>Responsável: ${respHtml}</div>`;
-  const footer=(n,t)=>`<div class="ft">AGROQUIMA PRODUTOS AGROPECUÁRIOS LTDA - Inventário de Estoque</div><div class="pn">Página ${n} de ${t}</div>${sgStrip(n===t)}`;
+  const footer=(n,t,fixo)=>`<div class="ft">AGROQUIMA PRODUTOS AGROPECUÁRIOS LTDA - Inventário de Estoque</div><div class="pn">Página ${n} de ${t}</div>${sgStrip(n===t&&!fixo)}`;
   function paginar(items,primeira,demais){
     const pg=[items.slice(0,primeira)];let i=primeira;
     while(i<items.length){pg.push(items.slice(i,i+demais));i+=demais;}
@@ -2739,12 +2739,12 @@ function gerarFolhas(which,meta){
     let lista=PRODS;
     if(n===2) lista=PRODS.filter(p=>{const v=contagemExport(p,1);return v!==null&&v!==p.qtde_sistema;});
     if(n===3) lista=PRODS.filter(p=>{const v=contagemExport(p,2);return v!==null&&v!==p.qtde_sistema;});
-    const pgs=paginar(lista,26,31);
-    if(ultima&&sigs.length){const cap=pgs.length===1?26:31,ul=pgs[pgs.length-1];if(ul.length>cap-3)pgs.push(ul.splice(cap-3));}
+    const pgs=paginar(lista,26,30);
+    if(ultima&&sigs.length){const cap=pgs.length===1?26:30,ul=pgs[pgs.length-1];if(ul.length>cap-3)pgs.push(ul.splice(cap-3));}
     return pgs.map((rows,i)=>{
       const trs=rows.map(p=>{const v=contagemExport(p,n);const bd=parcelas(p,n);return `<tr class="rw"><td class="pr">${_esc(p.id)} - ${_esc(p.nome)}${bd?`<div class="bd">${bd}</div>`:''}</td><td class="un">${_esc(p.und)}</td><td class="ap">${_esc(p.apres)}</td><td><div class="u">${v===null?'':_f2(v)}</div></td><td><div class="u v">0,00</div></td></tr>`;}).join('');
       return `<div class="pg">${i===0?header('INVENTÁRIO DE ESTOQUE',n):''}
-        <table class="t ${i===0?'p1':'pn_'}">${CG1}${i===0?THC:''}${trs}</table>
+        <table class="t ${i===0?'p1':'pn_'}">${CG1}${THC}${trs}</table>
         ${lista.length?'':'<div style="position:absolute;top:160pt;left:0;right:0;text-align:center;color:#555">Nenhum item nesta contagem.</div>'}
         ${footer(i+1,pgs.length)}</div>`;
     }).join('');
@@ -2757,23 +2757,23 @@ function gerarFolhas(which,meta){
     const uF=falta.reduce((s,a)=>s+Math.abs(a.d),0),uS=sobra.reduce((s,a)=>s+a.d,0);
     const pF=(tF+tS)>0?Math.round(tF/(tF+tS)*100):50;
     const ordem=its.slice().sort((a,b)=>(a.d<0?0:1)-(b.d<0?0:1));
-    const pgs=paginar(ordem,34,48);
+    const pgs=paginar(ordem,52,60);
     const painel=`<div class="pan"><div class="bx">▼ FALTANDO · ${falta.length} item(ns)<b>${fmtMoeda(tF)}</b><small>${fmt(uF)} un. a menos</small></div>
       <div class="bx">▲ SOBRANDO · ${sobra.length} item(ns)<b>${fmtMoeda(tS)}</b><small>${fmt(uS)} un. a mais</small></div>
       <div class="bx">SALDO (sobra − falta)<b>${tS-tF<0?'−':'+'} ${fmtMoeda(Math.abs(tS-tF))}</b><small>informativo — não compensa as faltas</small></div></div>
       <div class="br"><div style="width:${pF}%;background:#444"></div><div style="width:${100-pF}%;background:repeating-linear-gradient(45deg,#fff,#fff 3px,#bbb 3px,#bbb 5px)"></div></div>
       <div class="nt">▼ falta · ▲ sobra. Valor = |diferença| × custo unitário. Perda apurada = soma apenas dos itens faltantes; sobras totalizadas à parte. Barra: ${pF}% falta (escuro) · ${100-pF}% sobra (hachurado).</div>`;
     const ultima=pgs[pgs.length-1].length;
-    const painelSep=ultima>(pgs.length===1?30:42);
+    const capL=(pgs.length===1?52:60),painelSep=ultima>capL-9,sigRodape=!painelSep&&ultima>capL-14;
     const total=pgs.length+(painelSep?1:0);
     const TH=`<tr class="gr"><td colspan="2"></td><td colspan="2" class="g">Quantidades Informadas pelo Sistema</td><td colspan="2" class="g">Quantidades Informadas pelo Responsável</td><td colspan="3"></td></tr>
       <tr class="thr c"><td class="b" style="width:170pt">PRODUTO</td><td class="b" style="width:34pt;font-size:7pt!important">UNIDADE</td><td class="b s" style="width:44pt">DISPONIVEL</td><td class="b s" style="width:34pt">VENCIDO</td><td class="b s" style="width:44pt">DISPONIVEL</td><td class="b s" style="width:34pt">VENCIDO</td><td class="b" style="width:46pt;font-size:7.5pt!important">DIFERENÇA</td><td class="b s" style="width:46pt">CUSTO UNIT.</td><td class="b s" style="width:52pt">VALOR DIVERG.</td></tr><tr><td colspan="9" style="height:5pt"></td></tr>`;
     let out=pgs.map((rows,i)=>{
       const trs=rows.map(a=>`<tr class="cr"><td class="pr">${_esc(a.p.id)} - ${_esc(a.p.nome)}</td><td class="c">${_esc(a.p.und)}</td><td class="r">${_f2(a.p.qtde_sistema)}</td><td class="r">${_f2(vencidoSistema(a.p))}</td><td class="r">${_f2(a.v)}</td><td class="r">0,00</td><td class="r"><b>${a.d>0?'+':''}${_f2(a.d)}</b></td><td class="r">${a.p.custo?_f2(a.p.custo):'—'}</td><td class="r"><b>${a.p.custo?_f2(val(a)):'—'}</b></td></tr>`).join('');
       const last=i===pgs.length-1;
-      return `<div class="pg">${i===0?header('INVENTÁRIO DE ESTOQUE - CONFERÊNCIA',3):''}<table class="t cf ${i===0?'p1':'pn_'}">${CG2}${i===0?TH:''}${trs}</table>
+      return `<div class="pg">${i===0?header('INVENTÁRIO DE ESTOQUE - CONFERÊNCIA',3):''}<table class="t cf ${i===0?'p1':'pn_'}">${CG2}${TH}${trs}</table>
         ${!its.length?'<div style="position:absolute;top:160pt;left:0;right:0;text-align:center;color:#555">Nenhuma divergência.</div>':''}
-        ${last&&!painelSep?`<div class="pw" style="top:${(i===0?117+34:24)+rows.length*12+16}pt">${painel}</div>`:''}${footer(i+1,total)}</div>`;
+        ${last&&!painelSep?`<div class="pw" style="top:${(i===0?117:24)+32.5+rows.length*12+16}pt">${painel}</div>`:''}${footer(i+1,total,last&&sigRodape)}</div>`;
     }).join('');
     if(painelSep) out+=`<div class="pg"><div class="pw" style="top:30pt">${painel}</div>${footer(total,total)}</div>`;
     return out;
