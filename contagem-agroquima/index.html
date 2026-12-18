@@ -321,6 +321,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
 .item.recolhe{overflow:hidden;max-height:0!important;border-width:0;}
 #toast-undo{position:fixed;bottom:calc(82px + var(--sb));left:50%;transform:translateX(-50%);background:var(--vd);color:#fff;padding:11px 18px;border-radius:24px;font-size:14px;font-weight:800;z-index:250;white-space:nowrap;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #toast-undo.show{display:block}
+#modal-sig .modal{max-height:96dvh;display:flex;flex-direction:column}
+#sig-cv{width:100%;height:min(46dvh,440px);border:2px dashed #94a3b8;border-radius:12px;background:#fff;touch-action:none;display:block;cursor:crosshair}
+.sig-chip{background:#dcfce7;color:#166534;border:1.5px solid #86efac;border-radius:14px;padding:4px 10px;font-size:12px;font-weight:800}
 #toast-undo u{margin-left:6px;cursor:pointer;padding:4px}
 
 .cam-row{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:24px;}
@@ -639,6 +642,19 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
 </div>
 <div id="mf-zoom" onclick="this.style.display='none'"><img alt=""></div>
 
+<div class="mbg" id="modal-sig" style="z-index:210">
+  <div class="modal">
+    <div class="mhandle"></div>
+    <h3 style="display:flex;justify-content:space-between;align-items:center"><span id="sig-tit">✍️ Responsável 1 <small style="font-size:12px;color:var(--tx3);font-weight:700">de 5</small></span><button onclick="sigCancelar()" style="background:none;border:none;font-size:20px;color:var(--tx3);padding:4px 8px" aria-label="Cancelar">✕</button></h3>
+    <div id="sig-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px"></div>
+    <div class="mfield" style="margin-bottom:8px"><label>Nome</label><input type="text" id="sig-nome" placeholder="Nome completo" autocomplete="off"></div>
+    <label style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;display:block;margin-bottom:4px">Assinatura <a onclick="sigLimpar()" style="float:right;text-decoration:underline;font-weight:600;text-transform:none;cursor:pointer">limpar</a></label>
+    <canvas id="sig-cv"></canvas>
+    <div class="mbtns" style="margin-top:12px"><button class="mbtn-ok" onclick="sigGerar()">Gerar PDF</button><button class="mbtn-ok am" id="sig-prox" onclick="sigProximo()">Próximo responsável ›</button></div>
+    <div id="sig-info" style="font-size:11px;color:var(--tx3);text-align:center;margin-top:8px"></div>
+  </div>
+</div>
+
 <div class="mbg" id="modal-gerdiv">
   <div class="modal">
     <div class="mhandle"></div>
@@ -647,6 +663,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
     <div class="mbtns" style="flex-direction:column;gap:8px;">
       <button class="mbtn-ok" style="width:100%;" onclick="fotoRelAbrir()">📷 Relatório fotográfico</button>
       <div id="gd-fech" style="display:none;">
+        <button class="mbtn-ok" style="width:100%;margin-bottom:4px;" onclick="gerarFolhasModal('auto')">📄 Gerar PDF (layout do sistema)</button>
+        <div id="gd-auto-hint" style="font-size:11px;color:var(--tx3);margin-bottom:10px;line-height:1.4"></div>
         <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;">PDF individual</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
           <button class="mbtn-ok am" onclick="gerarFolhasModal('c1')">Contagem 1</button>
@@ -654,14 +672,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Arial
           <button class="mbtn-ok am" onclick="gerarFolhasModal('c3')">Contagem 3</button>
           <button class="mbtn-ok am" onclick="gerarFolhasModal('conf')">Conferência</button>
         </div>
-        <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;">Relatório analítico (faltando × sobrando)</div>
+        <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;">Planilha</div>
       </div>
       <div id="gd-r1"><div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">1ª Contagem</div>
       <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(1,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(1,'xlsx')">📊 Excel</button></div></div>
       <div id="gd-r2"><div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">2ª Contagem</div>
       <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(2,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(2,'xlsx')">📊 Excel</button></div></div>
-      <div style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">Final (consolidado)</div>
-      <div style="display:flex;gap:8px;"><button class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(3,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(3,'xlsx')">📊 Excel</button></div>
+      <div id="gd-fin-lbl" style="font-size:11px;font-weight:800;color:var(--tx3);text-transform:uppercase;">Final (consolidado)</div>
+      <div style="display:flex;gap:8px;"><button id="gd-fin-pdf" class="mbtn-ok am" style="flex:1" onclick="gerarDivisao(3,'pdf')">📄 PDF</button><button class="mbtn-ok" style="flex:1" onclick="gerarDivisao(3,'xlsx')">📊 Excel</button></div>
       <button class="mbtn-cancel" onclick="fecharModal('modal-gerdiv')">Fechar</button>
     </div>
   </div>
@@ -1148,9 +1166,13 @@ function fecharInventarioTotal(){
   prepGerdiv();
 }
 
+function temDivergencia(){return PRODS.some(p=>{const v=contagemExport(p,3);return v!==null&&Math.abs(v-p.qtde_sistema)>1e-9;});}
 function prepGerdiv(){
   ['gd-r1','gd-r2'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display=FECHADO?'none':'';});
   document.getElementById('gd-fech').style.display=FECHADO?'block':'none';
+  ['gd-fin-lbl','gd-fin-pdf'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display=FECHADO?'none':'';});
+  const ht=document.getElementById('gd-auto-hint');
+  if(ht) ht.textContent=temDivergencia()?'Com divergência: Contagens 1, 2, 3 e Conferência, tudo em um PDF.':'Sem divergência: apenas a Contagem 1, com as quantidades.';
   abrirModal('modal-gerdiv');
 }
 function gerarDivisao(n,fmtSaida){
@@ -1719,7 +1741,10 @@ function tentarFecharC3(){
 // ═══════════════════════════════════════════════════
 // MODAL INV — reutilizável
 // ═══════════════════════════════════════════════════
-function abrirModalInv(contLabel,titulo,btnLabel,callback){
+let _assinar=false;
+function abrirModalInv(contLabel,titulo,btnLabel,callback,assinar){
+  _assinar=!!assinar;
+  const rw=document.getElementById('m-resp').closest('.mfield');if(rw)rw.style.display=_assinar?'none':'';
   document.getElementById('m-titulo').textContent=titulo;
   document.getElementById('m-data').value=new Date().toISOString().split('T')[0];
   document.getElementById('m-cont').value=contLabel;
@@ -1740,9 +1765,10 @@ function confirmarGerarPDF(){
   };
   filialInfo.nome=document.getElementById('m-filial').value.trim();
   salvarNomeFilial(filialInfo.nome);
-  META.num=meta.num; META.resp=meta.resp; atualizarHdr();
+  META.num=meta.num; if(!_assinar) META.resp=meta.resp; atualizarHdr();
   salvarEstado();
   fecharModal('modal-inv');
+  if(_assinar){const cb=_onGerarPDF;_onGerarPDF=null;abrirAssinatura(meta,cb);return;}
   if(_onGerarPDF){_onGerarPDF(meta);_onGerarPDF=null;}
 }
 
@@ -2334,8 +2360,9 @@ ${divItems.length?`
 // ═══════════════════════════════════════════════════
 function gerarFolhasModal(which){
   fecharModal('modal-gerdiv');
+  if(which==='auto') which=temDivergencia()?'todas':'c1';
   const titulo={todas:'Contagens 1, 2, 3 + Conferência',c1:'Contagem 1',c2:'Contagem 2',c3:'Contagem 3',conf:'Conferência'}[which];
-  abrirModalInv(titulo,'📄 '+titulo,'Gerar PDF',meta=>gerarFolhas(which,meta));
+  abrirModalInv(titulo,'📄 '+titulo,'Continuar ›',meta=>gerarFolhas(which,meta),true);
 }
 const _esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const _f2=n=>(Math.round(n*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -2583,6 +2610,81 @@ async function gerarFotoRel(meta){
   }
 }
 
+
+// ═══════════════════════════════════════════════════
+// ASSINATURAS (até 5 responsáveis)
+// ═══════════════════════════════════════════════════
+let _sigs=[], _sigCb=null, _sigMeta=null, _sigPad=null;
+function abrirAssinatura(meta,cb){
+  _sigs=[];_sigMeta=meta;_sigCb=cb;
+  abrirModal('modal-sig');_sigNovo();
+}
+function sigCancelar(){fecharModal('modal-sig');_sigs=[];_sigCb=null;}
+function _sigNovo(){
+  const n=_sigs.length+1;
+  document.getElementById('sig-tit').innerHTML=`✍️ Responsável ${n} <small style="font-size:12px;color:var(--tx3);font-weight:700">de 5</small>`;
+  document.getElementById('sig-chips').innerHTML=_sigs.map(x=>`<span class="sig-chip">✓ ${_esc(x.nome)}</span>`).join('');
+  const inp=document.getElementById('sig-nome');
+  inp.value=(n===1&&META.resp)?String(META.resp).split('/')[0].trim():'';
+  document.getElementById('sig-prox').disabled=n>=5;
+  document.getElementById('sig-prox').style.opacity=n>=5?.4:1;
+  document.getElementById('sig-info').textContent=`Gera com ${n} assinatura${n>1?'s':''} · até 5 responsáveis`;
+  if(document.getElementById('sig-cv').getBoundingClientRect().width>0) _sigInit();
+  setTimeout(()=>{if(!_sigPad||_sigPad.w<1||!_sigPad.box&&_sigs.length===0)_sigInit();if(!inp.value)inp.focus();},60);
+}
+function _sigInit(){
+  const cv=document.getElementById('sig-cv'),r=cv.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,3);
+  cv.width=Math.max(1,Math.round(r.width*d));cv.height=Math.max(1,Math.round(r.height*d));
+  const cx=cv.getContext('2d');cx.setTransform(d,0,0,d,0,0);
+  cx.lineWidth=2.6;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#1b2a8a';
+  const P=_sigPad={cv,cx,d,on:false,last:null,mid:null,box:null,w:r.width,h:r.height};
+  const pt=e=>{const b=cv.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top};};
+  const grow=p=>{const m=3;const b=P.box||(P.box={x0:p.x,y0:p.y,x1:p.x,y1:p.y});b.x0=Math.min(b.x0,p.x-m);b.y0=Math.min(b.y0,p.y-m);b.x1=Math.max(b.x1,p.x+m);b.y1=Math.max(b.y1,p.y+m);};
+  cv.onpointerdown=e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId);}catch(_){}
+    const p=pt(e);P.on=true;P.last=p;P.mid=p;grow(p);cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x+.01,p.y+.01);cx.stroke();};
+  cv.onpointermove=e=>{if(!P.on)return;e.preventDefault();
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    for(const ev of (evs.length?evs:[e])){const p=pt(ev);const m={x:(P.last.x+p.x)/2,y:(P.last.y+p.y)/2};
+      cx.beginPath();cx.moveTo(P.mid.x,P.mid.y);cx.quadraticCurveTo(P.last.x,P.last.y,m.x,m.y);cx.stroke();
+      grow(p);P.last=p;P.mid=m;}};
+  const fim=e=>{if(P.on){P.on=false;}};
+  cv.onpointerup=fim;cv.onpointercancel=fim;cv.onpointerleave=fim;
+}
+function sigLimpar(){
+  const P=_sigPad;if(!P)return;
+  P.cx.save();P.cx.setTransform(1,0,0,1,0,0);P.cx.clearRect(0,0,P.cv.width,P.cv.height);P.cx.restore();P.box=null;
+}
+function _sigColeta(){
+  const nome=document.getElementById('sig-nome').value.trim().replace(/\s*\/\s*/g,' ');
+  if(!nome){toast('Digite o nome do responsável','err');document.getElementById('sig-nome').focus();return null;}
+  const P=_sigPad;
+  if(!P||!P.box){toast('Assine no campo para continuar','err');return null;}
+  const d=P.d,b=P.box,pad=4;
+  const x0=Math.max(0,Math.floor((b.x0-pad)*d)),y0=Math.max(0,Math.floor((b.y0-pad)*d));
+  const x1=Math.min(P.cv.width,Math.ceil((b.x1+pad)*d)),y1=Math.min(P.cv.height,Math.ceil((b.y1+pad)*d));
+  let w=x1-x0,h=y1-y0;if(w<4||h<4){toast('Assine no campo para continuar','err');return null;}
+  const k=Math.min(1,700/w),ow=Math.max(1,Math.round(w*k)),oh=Math.max(1,Math.round(h*k));
+  const t=document.createElement('canvas');t.width=ow;t.height=oh;
+  t.getContext('2d').drawImage(P.cv,x0,y0,w,h,0,0,ow,oh);
+  return {nome,png:t.toDataURL('image/png'),w:ow,h:oh};
+}
+function sigProximo(){
+  const r=_sigColeta();if(!r)return;
+  _sigs.push(r);
+  if(_sigs.length>=5){sigGerarCom();return;}
+  _sigNovo();
+}
+function sigGerar(){
+  const r=_sigColeta();if(!r)return;
+  _sigs.push(r);sigGerarCom();
+}
+function sigGerarCom(){
+  const meta=_sigMeta,cb=_sigCb;
+  meta.resp=_sigs.map(x=>x.nome).join(' / ');meta.sigs=_sigs.slice();
+  META.resp=meta.resp;salvarEstado();
+  fecharModal('modal-sig');_sigCb=null;
+  if(cb) cb(meta);
+}
 function nomeFilial(){
   if(filialInfo&&filialInfo.nome) return filialInfo.nome;
   try{const m=JSON.parse(localStorage.getItem(FIL_KEY)||'{}');return m[_numFilial()]||({'5':'UBR'}[_numFilial()])||'';}catch(e){return '';}
@@ -2604,12 +2706,19 @@ function gerarFolhas(which,meta){
   let dh=META.dh;
   if(!dh){const n=new Date(),z=x=>String(x).padStart(2,'0');dh=`${z(n.getDate())}/${z(n.getMonth()+1)}/${n.getFullYear()} - ${z(n.getHours())}:${z(n.getMinutes())}`;}
   const [dData,dHora]=dh.split(' - ');
-  const respHtml=`<span style="display:inline-block;width:184pt;height:10pt;border-bottom:0.8pt solid #000;line-height:9pt;vertical-align:bottom;white-space:nowrap;overflow:hidden">${_esc(meta.resp||'')}</span>`;
+  const sigs=meta.sigs||[];
+  const rn=(meta.resp||'').length,rfs=rn>46?6.3:rn>36?7.3:rn>28?8.3:9;
+  const respHtml=`<span style="display:inline-block;width:206pt;height:10pt;border-bottom:0.8pt solid #000;line-height:9pt;vertical-align:bottom;white-space:nowrap;overflow:hidden;font-size:${rfs}pt">${_esc(meta.resp||'')}</span>`;
+  const sgStrip=()=>{
+    if(!sigs.length) return '';
+    const n=sigs.length,wa=Math.min(100,(455-(n-1)*12)/n),wb=Math.min(150,(535-(n-1)*22)/n);
+    return `<div class="sg">${sigs.map(g=>`<img src="${g.png}" style="--a:${wa.toFixed(1)}pt;--b:${wb.toFixed(1)}pt" alt="">`).join('')}</div>`;
+  };
 
   const header=(titulo,cont)=>`<img class="lg" src="${LOGO_PDF}"><div class="tt">${titulo}</div><div class="rl"></div>
     <div class="ml">Número: ${_esc(num)}<br>Filial&nbsp; ${_esc(filial)}</div>
     <div class="mr"><i>Data/Hora Inventário:</i>&nbsp; ${_esc(dData)}<span style="margin-left:24pt">- ${_esc(dHora||'')}</span><br>Contagem ${cont}<br>Responsável: ${respHtml}</div>`;
-  const footer=(n,t)=>`<div class="ft">AGROQUIMA PRODUTOS AGROPECUÁRIOS LTDA - Inventário de Estoque</div><div class="pn">Página ${n} de ${t}</div>`;
+  const footer=(n,t)=>`<div class="ft">AGROQUIMA PRODUTOS AGROPECUÁRIOS LTDA - Inventário de Estoque</div><div class="pn">Página ${n} de ${t}</div>${sgStrip()}`;
   function paginar(items,primeira,demais){
     const pg=[items.slice(0,primeira)];let i=primeira;
     while(i<items.length){pg.push(items.slice(i,i+demais));i+=demais;}
@@ -2626,11 +2735,12 @@ function gerarFolhas(which,meta){
     if(a.length<2){const c1=nums(e.c1);const tot=contagemExport(p,n);if(c1.length>1&&tot!==null&&Math.abs(c1.reduce((x,y)=>x+y,0)-tot)<1e-6) a=c1;}
     return a.length>1?a.map(v=>fmt(v)).join(' + '):'';
   }
-  function folhaContagem(n){
+  function folhaContagem(n,ultima){
     let lista=PRODS;
     if(n===2) lista=PRODS.filter(p=>{const v=contagemExport(p,1);return v!==null&&v!==p.qtde_sistema;});
     if(n===3) lista=PRODS.filter(p=>{const v=contagemExport(p,2);return v!==null&&v!==p.qtde_sistema;});
     const pgs=paginar(lista,26,31);
+    if(ultima&&sigs.length){const cap=pgs.length===1?26:31,ul=pgs[pgs.length-1];if(ul.length>cap-3)pgs.push(ul.splice(cap-3));}
     return pgs.map((rows,i)=>{
       const trs=rows.map(p=>{const v=contagemExport(p,n);const bd=parcelas(p,n);return `<tr class="rw"><td class="pr">${_esc(p.id)} - ${_esc(p.nome)}${bd?`<div class="bd">${bd}</div>`:''}</td><td class="un">${_esc(p.und)}</td><td class="ap">${_esc(p.apres)}</td><td><div class="u">${v===null?'':_f2(v)}</div></td><td><div class="u v">0,00</div></td></tr>`;}).join('');
       return `<div class="pg">${i===0?header('INVENTÁRIO DE ESTOQUE',n):''}
@@ -2683,15 +2793,18 @@ td.pr{padding-left:5pt!important;overflow:hidden;white-space:nowrap;text-overflo
 tr.cr td{height:12pt;font-size:7pt;padding:0 2pt;vertical-align:middle;white-space:nowrap}tr.cr td.pr{overflow:hidden;text-overflow:ellipsis}tr.cr td.c{text-align:center}tr.cr td.r{text-align:right}
 .ft{position:absolute;left:30pt;width:535pt;top:788pt;border-top:0.8pt solid #000;padding-top:2pt;font-size:5.5pt}.pn{position:absolute;right:30pt;top:807pt;font-size:7.5pt}
 .pw{position:absolute;left:30pt;width:535pt}
+.sg{position:absolute;left:30pt;width:455pt;top:801pt;height:36pt;display:flex;gap:12pt;align-items:center}.sg img{width:var(--a);height:34pt;object-fit:contain;object-position:left center}
+.sgl{position:absolute;left:30pt;width:535pt;display:flex;gap:22pt;align-items:flex-start}.sgl img{width:var(--b);height:54pt;object-fit:contain;object-position:left center}
 .pan{display:flex;gap:8pt}.bx{flex:1;border:1.3pt solid #000;padding:7pt;text-align:center;font-size:7.5pt}.bx b{display:block;font-size:13pt;margin:3pt 0}.bx small{font-size:6.5pt;color:#444}
 .br{height:9pt;display:flex;border:0.8pt solid #000;margin-top:9pt}.nt{font-size:6.5pt;color:#444;margin-top:5pt}`;
   let body='';
-  if(which==='c1') body=folhaContagem(1);
-  else if(which==='c2') body=folhaContagem(2);
-  else if(which==='c3') body=folhaContagem(3);
+  if(which==='c1') body=folhaContagem(1,true);
+  else if(which==='c2') body=folhaContagem(2,true);
+  else if(which==='c3') body=folhaContagem(3,true);
   else if(which==='conf') body=folhaConferencia();
   else body=folhaContagem(1)+folhaContagem(2)+folhaContagem(3)+folhaConferencia();
-  const html=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Inventário ${_esc(num)} — ${which}</title><style>${CSS}</style></head><body>${body}</body></html>`;
+  const sc=`<script>window.addEventListener('load',function(){var pgs=document.querySelectorAll('.pg'),last=pgs[pgs.length-1];if(!last)return;var s=last.querySelector('.sg');if(!s)return;var pr=last.getBoundingClientRect(),mx=0;last.querySelectorAll('*').forEach(function(el){if(el.closest('.ft')||el.closest('.sg')||el.classList.contains('pn'))return;var r=el.getBoundingClientRect();if(r.height>0&&r.bottom-pr.top<1040)mx=Math.max(mx,r.bottom-pr.top)});var top=mx*0.75+14,av=782-top;if(av<26)return;s.className='sgl';s.style.top=top+'pt';if(av<54)s.querySelectorAll('img').forEach(function(i){i.style.height=av+'pt'})});<\/script>`;
+  const html=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Inventário ${_esc(num)} — ${which}</title><style>${CSS}</style></head><body>${body}${sc}</body></html>`;
   abrirJanelaPDF(html,'PDF');
 }
 
