@@ -2709,16 +2709,16 @@ function gerarFolhas(which,meta){
   const sigs=meta.sigs||[];
   const rn=(meta.resp||'').length,rfs=rn>46?6.3:rn>36?7.3:rn>28?8.3:9;
   const respHtml=`<span style="display:inline-block;width:206pt;height:10pt;border-bottom:0.8pt solid #000;line-height:9pt;vertical-align:bottom;white-space:nowrap;overflow:hidden;font-size:${rfs}pt">${_esc(meta.resp||'')}</span>`;
-  const sgStrip=()=>{
+  const sgStrip=(fin)=>{
     if(!sigs.length) return '';
     const n=sigs.length,wa=Math.min(100,(455-(n-1)*12)/n),wb=Math.min(150,(535-(n-1)*22)/n);
-    return `<div class="sg">${sigs.map(g=>`<img src="${g.png}" style="--a:${wa.toFixed(1)}pt;--b:${wb.toFixed(1)}pt" alt="">`).join('')}</div>`;
+    return `<div class="sg${fin?' fin':''}">${sigs.map(g=>`<img src="${g.png}" style="--a:${wa.toFixed(1)}pt;--b:${wb.toFixed(1)}pt" alt="">`).join('')}</div>`;
   };
 
   const header=(titulo,cont)=>`<img class="lg" src="${LOGO_PDF}"><div class="tt">${titulo}</div><div class="rl"></div>
     <div class="ml">Número: ${_esc(num)}<br>Filial&nbsp; ${_esc(filial)}</div>
     <div class="mr"><i>Data/Hora Inventário:</i>&nbsp; ${_esc(dData)}<span style="margin-left:24pt">- ${_esc(dHora||'')}</span><br>Contagem ${cont}<br>Responsável: ${respHtml}</div>`;
-  const footer=(n,t)=>`<div class="ft">AGROQUIMA PRODUTOS AGROPECUÁRIOS LTDA - Inventário de Estoque</div><div class="pn">Página ${n} de ${t}</div>${sgStrip()}`;
+  const footer=(n,t)=>`<div class="ft">AGROQUIMA PRODUTOS AGROPECUÁRIOS LTDA - Inventário de Estoque</div><div class="pn">Página ${n} de ${t}</div>${sgStrip(n===t)}`;
   function paginar(items,primeira,demais){
     const pg=[items.slice(0,primeira)];let i=primeira;
     while(i<items.length){pg.push(items.slice(i,i+demais));i+=demais;}
@@ -2802,8 +2802,8 @@ tr.cr td{height:12pt;font-size:7pt;padding:0 2pt;vertical-align:middle;white-spa
   else if(which==='c2') body=folhaContagem(2,true);
   else if(which==='c3') body=folhaContagem(3,true);
   else if(which==='conf') body=folhaConferencia();
-  else body=folhaContagem(1)+folhaContagem(2)+folhaContagem(3)+folhaConferencia();
-  const sc=`<script>window.addEventListener('load',function(){var pgs=document.querySelectorAll('.pg'),last=pgs[pgs.length-1];if(!last)return;var s=last.querySelector('.sg');if(!s)return;var pr=last.getBoundingClientRect(),mx=0;last.querySelectorAll('*').forEach(function(el){if(el.closest('.ft')||el.closest('.sg')||el.classList.contains('pn'))return;var r=el.getBoundingClientRect();if(r.height>0&&r.bottom-pr.top<1040)mx=Math.max(mx,r.bottom-pr.top)});var top=mx*0.75+14,av=782-top;if(av<26)return;s.className='sgl';s.style.top=top+'pt';if(av<54)s.querySelectorAll('img').forEach(function(i){i.style.height=av+'pt'})});<\/script>`;
+  else body=folhaContagem(1,true)+folhaContagem(2,true)+folhaContagem(3,true)+folhaConferencia();
+  const sc=`<script>window.addEventListener('load',function(){document.querySelectorAll('.pg').forEach(function(pg){var s=pg.querySelector('.sg.fin');if(!s)return;var pr=pg.getBoundingClientRect(),mx=0;pg.querySelectorAll('*').forEach(function(el){if(el.closest('.ft')||el.closest('.sg')||el.classList.contains('pn'))return;var r=el.getBoundingClientRect();if(r.height>0&&r.bottom-pr.top<1040)mx=Math.max(mx,r.bottom-pr.top)});var top=mx*0.75+14,av=782-top;if(av<26)return;s.className='sgl';s.style.top=top+'pt';if(av<54)s.querySelectorAll('img').forEach(function(i){i.style.height=av+'pt'})})});<\/script>`;
   const html=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Inventário ${_esc(num)} — ${which}</title><style>${CSS}</style></head><body>${body}${sc}</body></html>`;
   abrirJanelaPDF(html,'PDF');
 }
