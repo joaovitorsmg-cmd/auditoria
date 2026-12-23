@@ -57,6 +57,7 @@ td.alerta{color:#a40000;background:#fdeaea;padding:4px 6px}
     <span class="marca" id="marca">Agroquima</span>
   </span>
   <span class="sub">Controle de matéria-prima por lote · UBS sementes</span>
+  <span class="dir" id="visitante" hidden><button class="sec" id="abrirLogin">Entrar para editar</button></span>
   <span class="dir" id="usuario" hidden><span id="quem"></span><button class="sec" id="sair">Sair</button></span>
 </header>
 
@@ -65,6 +66,7 @@ td.alerta{color:#a40000;background:#fdeaea;padding:4px 6px}
   <input id="email" type="email" placeholder="E-mail" autocomplete="username" required>
   <input id="senha" type="password" placeholder="Senha" autocomplete="current-password" required>
   <button>Entrar</button>
+  <button type="button" class="sec" id="cancelarLogin">Só visualizar</button>
   <span id="loginErro" style="color:#a40000"></span>
 </form>
 
@@ -484,11 +486,35 @@ async function importar(arq) {
 }
 
 /* ---------- entrada ---------- */
+/* sem senha: somente leitura (o banco só libera SELECT dos lotes ativos) */
+const COL_PUBLICAS = 'id,cultivar,ordem,galpao,lote,n_sc,kg_sc,pureza,tz,germ,outras_sementes,data_laudo,tipo_laudo,num_laudo,tz_anterior,ativo,criado_em,atualizado_em';
+let relogioPublico;
+async function carregarPublico() {
+  if (user) return;
+  const { data, error } = await sb.from('ubs_lotes').select(COL_PUBLICAS).order('criado_em').order('id').limit(1000);
+  if (user || !$('#login').hidden) return;
+  if (error) { $('#estado').textContent = 'Não foi possível atualizar os dados'; return; }
+  linhas = data;
+  $('#estado').textContent = 'Somente visualização'; $('#estado').style.color = '';
+  const box = $('#conteudo'), topo = box.scrollTop, lado = box.scrollLeft;
+  desenhar();
+  box.scrollTop = topo; box.scrollLeft = lado;
+}
+async function visualizar() {
+  user = null; papel = null;
+  $('#login').hidden = true; $('#app').hidden = false; $('#usuario').hidden = true; $('#visitante').hidden = false;
+  $('#fechar').hidden = true;
+  clearInterval(relogioPublico);
+  relogioPublico = setInterval(carregarPublico, 60000);
+  await carregarPublico();
+}
 function mostrarLogin(msg) {
+  clearInterval(relogioPublico); $('#visitante').hidden = true;
   $('#login').hidden = false; $('#app').hidden = true; $('#usuario').hidden = true;
   $('#loginErro').textContent = msg || '';
 }
 async function entrar(sessao) {
+  clearInterval(relogioPublico);
   user = sessao.user;
   const { data, error } = await sb.from('ubs_perfis').select('nome,papel').eq('user_id', user.id).maybeSingle();
   const salvo = guarda.ler(chave('perfil'), null);
@@ -496,7 +522,7 @@ async function entrar(sessao) {
   if (!perfil) { await sb.auth.signOut(); return mostrarLogin(error ? 'Sem conexão.' : 'Usuário sem perfil de acesso. Fale com o administrador.'); }
   guarda.gravar(chave('perfil'), perfil);
   papel = perfil.papel;
-  $('#login').hidden = true; $('#app').hidden = false; $('#usuario').hidden = false;
+  $('#login').hidden = true; $('#app').hidden = false; $('#usuario').hidden = false; $('#visitante').hidden = true;
   $('#quem').textContent = `${perfil.nome || user.email} (${{ admin: 'administrador', editor: 'edita', leitor: 'só visualiza' }[papel]})`;
   $('#fechar').hidden = !podeEditar();
   fila = guarda.ler(chave('fila'), []);
@@ -544,6 +570,8 @@ $('#sair').onclick = async () => {
   try { localStorage.removeItem(chave('cache')); localStorage.removeItem(chave('perfil')); } catch {}
   location.reload();
 };
+$('#abrirLogin').onclick = () => mostrarLogin();
+$('#cancelarLogin').onclick = visualizar;
 $('#expPos').onclick = exportarPosicao;
 $('#expHist').onclick = exportarHistorico;
 $('#voltar').onclick = () => { $('#config').hidden = true; $('#logs').textContent = ''; desenhar(); };
@@ -558,7 +586,7 @@ $('#arquivo').onchange = e => { if (e.target.files[0]) importar(e.target.files[0
   if (!window.supabase) return mostrarLogin('Sem internet: não foi possível carregar o sistema.');
   sb = window.supabase.createClient(SB_URL, SB_KEY);
   const { data } = await sb.auth.getSession();
-  data.session ? await entrar(data.session) : mostrarLogin();
+  data.session ? await entrar(data.session) : await visualizar();
 })();
 </script>
 </body>
