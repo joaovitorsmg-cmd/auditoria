@@ -2383,9 +2383,9 @@ function fotoDB(){
   }));
 }
 function _req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-async function fotoAdd(pid,blob){
+async function fotoAdd(pid,blob,meta){
   const db=await fotoDB();
-  await _req(db.transaction('fotos','readwrite').objectStore('fotos').add({pid:String(pid),blob,t:Date.now()}));
+  await _req(db.transaction('fotos','readwrite').objectStore('fotos').add(Object.assign({pid:String(pid),blob,t:Date.now()},meta||{})));
   FOTOS_N[pid]=(FOTOS_N[pid]||0)+1;
 }
 async function fotoList(pid){
@@ -2419,7 +2419,47 @@ function fotoRowHtml(id){
   return `<button class="cam-b" onclick="fotoCapturar('${id}')" title="Tirar foto" aria-label="Tirar foto">📷</button>${n?`<a class="cam-l" onclick="abrirFotos('${id}')">ver fotos (${n})</a>`:''}`;
 }
 function fotoRowRefresh(id){const el=document.getElementById('fr-'+id);if(el)el.innerHTML=fotoRowHtml(id);}
+function _gps(){
+  return new Promise(res=>{
+    if(!navigator.geolocation){res(null);return;}
+    let ok=false;const fim=v=>{if(!ok){ok=true;res(v);}};
+    try{navigator.geolocation.getCurrentPosition(p=>fim({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy}),()=>fim(null),{enableHighAccuracy:true,timeout:12000,maximumAge:20000});}catch(e){fim(null);}
+    setTimeout(()=>fim(null),14000);
+  });
+}
+function _p2(n){return String(n).padStart(2,'0');}
+function _stampTxt(ts,g){
+  const d=new Date(ts);
+  const l1=`${_p2(d.getDate())}/${_p2(d.getMonth()+1)}/${d.getFullYear()}  ${_p2(d.getHours())}:${_p2(d.getMinutes())}:${_p2(d.getSeconds())}`;
+  const l2=g?`Lat ${g.lat.toFixed(6)}  Lon ${g.lon.toFixed(6)}${g.acc?`  (±${Math.round(g.acc)} m)`:''}`:'Localização GPS indisponível';
+  return [l1,l2];
+}
+function fotoCarimbar(blob,ts,g){
+  return new Promise((res,rej)=>{
+    const u=URL.createObjectURL(blob),im=new Image();
+    im.onload=()=>{
+      let w=im.naturalWidth,h=im.naturalHeight;const e=Math.max(w,h);
+      if(e>4096){w=Math.round(w*4096/e);h=Math.round(h*4096/e);}
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      const cx=c.getContext('2d');cx.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);
+      const [l1,l2]=_stampTxt(ts,g);
+      const fs=Math.max(18,Math.round(Math.min(w,h)*0.032)),pad=Math.round(fs*.6),lh=Math.round(fs*1.3);
+      cx.font=`600 ${fs}px Arial,Helvetica,sans-serif`;
+      const tw=Math.max(cx.measureText(l1).width,cx.measureText(l2).width);
+      const bw=Math.min(w,Math.ceil(tw+pad*2)),bh=lh*2+pad;
+      const bx=0,by=h-bh;
+      cx.fillStyle='rgba(0,0,0,.58)';cx.fillRect(bx,by,bw,bh);
+      cx.fillStyle='#fff';cx.textBaseline='top';
+      cx.shadowColor='rgba(0,0,0,.9)';cx.shadowBlur=3;
+      cx.fillText(l1,bx+pad,by+pad*.6);cx.fillText(l2,bx+pad,by+pad*.6+lh);
+      c.toBlob(b=>{c.width=c.height=0;b?res(b):rej(new Error('toBlob'));},'image/jpeg',.92);
+    };
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'));};
+    im.src=u;
+  });
+}
 function _pickFoto(id,capture,multiple){
+  const gp=capture?_gps():null;
   const inp=document.createElement('input');
   inp.type='file';inp.accept='image/*';if(capture)inp.setAttribute('capture','environment');if(multiple)inp.multiple=true;
   inp.style.display='none';document.body.appendChild(inp);
@@ -2427,10 +2467,18 @@ function _pickFoto(id,capture,multiple){
     const fs=[...inp.files];inp.remove();
     if(!fs.length)return;
     try{
-      for(const f of fs) await fotoAdd(id,f);
+      let g=null;
+      if(capture){toast('📍 Registrando data, hora e localização…','ok');g=await Promise.race([gp,new Promise(r=>setTimeout(()=>r(null),6000))]);}
+      for(const f of fs){
+        if(capture){
+          const now=Date.now(),ts=(f.lastModified&&Math.abs(now-f.lastModified)<300000)?f.lastModified:now;
+          let b=f;try{b=await fotoCarimbar(f,ts,g);}catch(e){}
+          await fotoAdd(id,b,{ts,gps:g||null});
+        } else await fotoAdd(id,f);
+      }
       fotoRowRefresh(id);
       if(document.getElementById('modal-fotos').classList.contains('show')&&_mfId===id) await fotoGrade();
-      toast(`📷 ${fs.length>1?fs.length+' fotos salvas':'Foto salva'} (${FOTOS_N[id]})`,'ok');
+      toast(`📷 ${fs.length>1?fs.length+' fotos salvas':'Foto salva'} (${FOTOS_N[id]})${capture&&!g?' · sem GPS':''}`,'ok');
     }catch(e){toast('Não foi possível salvar a foto','err');}
   };
   inp.click();
