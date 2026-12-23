@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Agroquima | Matéria-prima UBS</title>
+<style>
+:root{--azul:#0D47A1;--escuro:#002B5B;--claro:#64B5F6;--cinza:#E6E6E6;--texto:#333}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:13px 'Segoe UI',Arial,sans-serif;color:var(--texto);background:#f4f6f9}
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--escuro);color:#fff;padding:10px 16px;border-bottom:4px solid var(--claro)}
+header img{height:36px;background:#fff;border-radius:4px;padding:3px}
+header .marca{font-size:20px;font-weight:800;letter-spacing:.3px}
+header .sub{opacity:.85}
+header .dir{margin-left:auto;display:flex;gap:10px;align-items:center}
+button{font:inherit;border:1px solid var(--azul);background:var(--azul);color:#fff;border-radius:4px;padding:6px 12px;cursor:pointer}
+button.sec{background:#fff;color:var(--azul)}
+button.x{background:none;border:0;color:var(--azul);padding:2px 5px}
+input,select{font:inherit;color:inherit}
+#login{max-width:320px;margin:60px auto;background:#fff;padding:24px;border-radius:8px;border-top:4px solid var(--azul);display:flex;flex-direction:column;gap:10px}
+#login input{padding:8px;border:1px solid #bbb;border-radius:4px}
+nav{display:flex;flex-wrap:wrap;gap:2px;padding:8px 12px 0;border-bottom:2px solid var(--azul)}
+nav button{background:var(--cinza);border-color:#ccc;color:var(--texto);border-radius:6px 6px 0 0}
+nav button.on{background:var(--azul);color:#fff}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px}
+.barra h2{margin:0 12px 0 0;color:var(--escuro);font-size:18px}
+#estado{font-weight:bold}
+.rola{overflow:auto;max-height:calc(100vh - 185px);margin:0 12px;background:#fff;border:1px solid #bbb}
+table{border-collapse:separate;border-spacing:0;white-space:nowrap}
+th,td{border-right:1px solid #ccc;border-bottom:1px solid #ccc;padding:0}
+th{background:var(--escuro);color:#fff;padding:6px;position:sticky;top:0;z-index:2;font-size:11px}
+tr.tot td{position:sticky;top:28px;background:#dce9f8;font-weight:bold;padding:5px 6px;z-index:1;text-align:right}
+td.calc{background:#f2f2f2;padding:4px 6px;text-align:right}
+td input,td select{border:0;padding:5px 6px;width:100%;background:transparent;color:#0033aa}
+td input:focus,td select:focus{outline:2px solid var(--claro);background:#fff}
+td input:disabled,td select:disabled{color:var(--texto)}
+td.pend{background:#fff7cc}
+td.erro{background:#f8d0d0}
+td.alerta{color:#a40000;background:#fdeaea;padding:4px 6px}
+.vazio{padding:20px}
+.resumo td,.resumo th{padding:6px 10px;text-align:right}
+.hist td{padding:4px 8px}
+#marcaArea{display:flex;align-items:center;user-select:none}
+#config{position:fixed;inset:0;background:#f4f6f9;z-index:10;display:flex;flex-direction:column}
+#config[hidden]{display:none}
+#config .topo{background:var(--escuro);color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center}
+#config .barra input,#config .barra select{padding:5px;border:1px solid #bbb;border-radius:4px}
+#config .rola{flex:1;max-height:none;margin:0 12px 12px}
+</style>
+</head>
+<body>
+<header>
+  <span id="marcaArea">
+    <img id="logo" src="logo.png" alt="Agroquima" hidden>
+    <span class="marca" id="marca">Agroquima</span>
+  </span>
+  <span class="sub">Controle de matéria-prima por lote · UBS sementes</span>
+  <span class="dir" id="usuario" hidden><span id="quem"></span><button class="sec" id="sair">Sair</button></span>
+</header>
+
+<form id="login" hidden>
+  <strong>Entrar</strong>
+  <input id="email" type="email" placeholder="E-mail" autocomplete="username" required>
+  <input id="senha" type="password" placeholder="Senha" autocomplete="current-password" required>
+  <button>Entrar</button>
+  <span id="loginErro" style="color:#a40000"></span>
+</form>
+
+<main id="app" hidden>
+  <nav id="abas"></nav>
+  <div class="barra">
+    <h2 id="titulo"></h2>
+    <span id="estado"></span>
+    <span style="flex:1"></span>
+    <button class="sec" id="expPos">Exportar posição</button>
+    <button class="sec" id="fechar">Fechar posição</button>
+  </div>
+  <div class="rola" id="conteudo"></div>
+</main>
+
+<section id="config" hidden>
+  <div class="topo"><strong>Configuração e auditoria</strong><span style="flex:1"></span><button class="sec" id="voltar">Voltar</button></div>
+  <div class="barra">
+    <select id="fCult" aria-label="Semente"><option value="">Todas as sementes</option></select>
+    <input id="fUsuario" placeholder="Usuário" aria-label="Usuário">
+    <input id="fLote" placeholder="Lote" aria-label="Lote">
+    <label>De <input id="fDe" type="date"></label>
+    <label>Até <input id="fAte" type="date"></label>
+    <button id="filtrar">Filtrar</button>
+    <button class="sec" id="expHist">Exportar logs</button>
+  </div>
+  <div class="barra">
+    <strong>Acessos:</strong><span id="acessos"></span>
+  </div>
+  <div class="barra">
+    <input id="aEmail" type="email" placeholder="E-mail já criado no Supabase" size="30">
+    <input id="aNome" placeholder="Nome">
+    <select id="aPapel"><option value="leitor">Só visualiza</option><option value="editor">Digita e visualiza</option><option value="admin">Administrador (vê auditoria)</option><option value="nenhum">Retirar acesso</option></select>
+    <button class="sec" id="aSalvar">Salvar acesso</button>
+    <span style="flex:1"></span>
+    <button class="sec" id="importar">Importar dados iniciais</button>
+    <input type="file" id="arquivo" accept=".json" hidden>
+  </div>
+  <div class="rola" id="logs"></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+// Chave anon: pública por natureza. NUNCA colocar aqui a service_role.
+const SB_URL = 'https://yeburvkopwbmnfcmthtz.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InllYnVydmtvcHdibW5mY210aHR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI2ODk5NDMsImV4cCI6MjEwODI2NTk0M30.3t-4Q8SM9XV0OdQLHktMUmKNItg1byBkyv0HGN3B-74';
+const ESPERA_MS = 500;            // grava meio segundo depois que parar de digitar
+const LIMITE_TZ = 5;              // alta de TZ que gera alerta
+const CULTIVARES = ['MARANDU','XARAÉS','PIATÃ','PAIAGUÁS','DECUMBENS','HUMIDICOLA','LLANERO','CARINÁS','MOMBAÇA','ZURI','TAMANI','MIYAGUI'];
+const CODIGOS = {};               // ex.: {'MARANDU':'12345'} código no sistema, para o TI
+
+// [título, campo, tipo, largura]  tipo: t=texto n=número d=data s=lista c=calculado
+const COLS = [['GALPÃO','galpao','t',70],['LOTE','lote','t',250],['N.SC','n_sc','n',60],['Kg SC','kg_sc','n',70],['PESO','peso','c'],
+ ['PUREZA','pureza','n',70],['TZ','tz','n',55],['GERM.','germ','n',60],['VC','vc','c'],['PP','pp','c'],['PVC','pvc','c'],
+ ['OUTRAS SEMENTES','outras_sementes','t',260],['DATA DO LAUDO','data_laudo','d',130],['TIPO DE LAUDO','tipo_laudo','s',110],
+ ['Nº DO LAUDO','num_laudo','t',100],['VÁLIDO ATÉ','valido','c'],['DATA DO LANÇAMENTO','lancado','c'],['TZ ANTERIOR','tz_anterior','c'],
+ ['SEMENTE PURA (kg)','pura','c'],['ALERTA','alerta','c']];
+
+const $ = s => document.querySelector(s);
+const el = (t, txt, cls) => { const e = document.createElement(t); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+const guarda = {
+  ler(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { $('#estado').textContent = 'Aviso: cópia local indisponível'; } }
+};
+
+let sb, user, papel, linhas = [], fila = [], aba = CULTIVARES[0], enviando = false, iniciado = false;
+const timers = new Map();
+const novoId = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+const podeEditar = () => papel === 'admin' || papel === 'editor';
+const chave = n => 'ubs_' + n + '_' + user.id;
+
+const hoje = () => new Date().toLocaleDateString('sv-SE');
+const br = d => d ? d.slice(0, 10).split('-').reverse().join('/') : '';
+const num = (v, c = 0) => v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const texto = v => v == null ? '' : String(v).replace('.', ',');
+
+function validade(r) {
+  if (!r.data_laudo) return '';
+  const [a, m] = r.data_laudo.split('-').map(Number);
+  const meses = r.tipo_laudo === 'Reanálise' ? 6 : 12;
+  const d = new Date(Date.UTC(a, m - 1 + meses + 1, 0));   // fim do mês, sem contar o mês do teste
+  return d.toISOString().slice(0, 10);
+}
+function calc(r) {
+  const peso = r.n_sc != null && r.kg_sc != null ? r.n_sc * r.kg_sc : null;
+  const vc = (+r.pureza || 0) * (+r.tz || 0) / 100;
+  const valido = validade(r), al = [];
+  if (r.lote || peso) {
+    if (!peso) al.push('SEM PESO');
+    else if (!+r.tz) al.push('TZ ZERO');
+    if (!r.data_laudo) al.push('SEM LAUDO'); else if (valido < hoje()) al.push('LAUDO VENCIDO');
+    if (r.tz_anterior != null && r.tz != null && r.tz - r.tz_anterior > LIMITE_TZ) al.push('TZ SUBIU: conferir laudo');
+  }
+  return { peso, vc, pp: peso == null ? null : peso * (+r.pureza || 0), pvc: peso == null ? null : peso * vc,
+    pura: peso == null ? null : peso * (+r.pureza || 0) / 100, valido, alerta: al.join('; '),
+    lancado: r.atualizado_em ? new Date(r.atualizado_em).toLocaleString('pt-BR') : '', tz_anterior: r.tz_anterior };
+}
+function mostraCalc(campo, c) {
+  if (campo === 'vc') return num(c.vc, 2);
+  if (campo === 'valido') return br(c.valido);
+  if (campo === 'lancado') return c.lancado;
+  if (campo === 'alerta') return c.alerta;
+  if (campo === 'tz_anterior') return texto(c.tz_anterior);
+  return num(c[campo]);
+}
+
+/* ---------- gravação ---------- */
+function estado(msg) {
+  const n = fila.length;
+  $('#estado').textContent = msg || (n ? `${n} alteração(ões) aguardando envio` : 'Tudo gravado');
+  $('#estado').style.color = n || msg ? '#a46a00' : '#1b7a36';
+}
+function salvaLocal() { guarda.gravar(chave('cache'), linhas); guarda.gravar(chave('fila'), fila); }
+
+function alterar(r, campo, valor) {
+  if ((r[campo] ?? null) === valor || (r.novo && (valor === null || valor === ''))) return;
+  r[campo] = valor;
+  const agora = new Date().toISOString();
+  if (r.novo) {
+    delete r.novo;
+    const dados = { id: r.id, cultivar: r.cultivar, ordem: r.ordem, lote: r.lote || '', [campo]: valor, digitado_em: agora };
+    fila.push({ tipo: 'criar', id: r.id, dados });
+  } else fila.push({ tipo: 'mudar', id: r.id, dados: { [campo]: valor, digitado_em: agora } });
+  r.atualizado_em = agora;
+  salvaLocal(); estado(); enviar();
+}
+
+async function enviar() {
+  if (enviando || !fila.length) return;
+  enviando = true;
+  try {
+    while (fila.length) {
+      const op = fila[0];
+      let res = op.tipo === 'criar'
+        ? await sb.from('ubs_lotes').insert(op.dados).select()
+        : await sb.from('ubs_lotes').update(op.dados).eq('id', op.id).select();
+      if (res.error && res.error.code === '23505' && op.tipo === 'criar') { op.tipo = 'mudar'; continue; }
+      if (res.error) {
+        // sem código do banco ou sessão vencida: mantém na fila e tenta depois
+        if (!res.error.code || res.error.code.startsWith('PGRST3')) { estado(`Sem conexão: ${fila.length} pendente(s)`); break; }
+        fila.shift(); salvaLocal(); alert('Não gravado: ' + res.error.message); await carregar(); continue;
+      }
+      if (!res.data.length) { fila.shift(); salvaLocal(); alert('Sem permissão para gravar.'); await carregar(); continue; }
+      fila.shift();
+      const r = linhas.find(x => x.id === op.id);
+      if (r && !fila.some(o => o.id === op.id)) r.atualizado_em = res.data[0].atualizado_em;
+      salvaLocal(); estado();
+    }
+  } catch { estado(`Sem conexão: ${fila.length} pendente(s)`); }
+  finally { enviando = false; }
+}
+
+/* ---------- leitura ---------- */
+async function todas(tabela, ordem) {
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await sb.from(tabela).select('*').order(ordem).range(i, i + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+async function carregar() {
+  try {
+    const srv = await todas('ubs_lotes', 'criado_em');
+    linhas = srv;
+    // reaplica o que ainda não foi enviado
+    for (const op of fila) {
+      let r = linhas.find(x => x.id === op.id);
+      if (!r) { r = { id: op.id, ativo: true }; linhas.push(r); }
+      Object.assign(r, op.dados);
+    }
+    salvaLocal(); estado();
+  } catch { linhas = guarda.ler(chave('cache'), []); estado('Sem conexão: mostrando cópia local'); }
+  desenhar();
+}
+
+/* ---------- tela ---------- */
+const daAba = () => linhas.filter(r => r.ativo !== false && r.cultivar === aba).sort((a, b) => a.ordem - b.ordem);
+
+function desenharAbas() {
+  const nav = $('#abas'); nav.textContent = '';
+  for (const n of [...CULTIVARES, 'RESUMO']) {
+    const b = el('button', n, n === aba ? 'on' : '');
+    b.onclick = () => { descarregar(); aba = n; desenhar(); };
+    nav.append(b);
+  }
+}
+function desenhar() {
+  desenharAbas();
+  $('#titulo').textContent = aba;
+  const box = $('#conteudo'); box.textContent = '';
+  if (aba === 'RESUMO') return resumo(box);
+  const t = el('table'), head = t.insertRow();
+  for (const c of COLS) head.append(el('th', c[0]));
+  if (podeEditar()) head.append(el('th', ''));
+  const tot = t.insertRow(); tot.className = 'tot';
+  for (const c of COLS) { const td = tot.insertCell(); td.dataset.tot = c[1]; }
+  if (podeEditar()) tot.insertCell();
+  daAba().forEach(r => linhaTabela(t, r));
+  if (podeEditar()) linhaNova(t);
+  t.addEventListener('paste', colar);
+  box.append(t); totais();
+}
+function linhaNova(t) {
+  const ordem = Math.max(0, ...daAba().map(r => r.ordem)) + 1;
+  const r = { id: novoId(), cultivar: aba, ordem, lote: '', ativo: true, novo: true };
+  linhaTabela(t, r);
+}
+function linhaTabela(t, r) {
+  const tr = t.insertRow(); tr.dataset.id = r.id; tr.r = r;
+  const c = calc(r);
+  for (const [titulo, campo, tipo, larg] of COLS) {
+    const td = tr.insertCell(); td.dataset.c = campo;
+    if (tipo === 'c') { td.className = campo === 'alerta' && c.alerta ? 'alerta' : 'calc'; td.textContent = mostraCalc(campo, c); continue; }
+    const i = document.createElement(tipo === 's' ? 'select' : 'input');
+    if (tipo === 's') for (const o of ['', 'Análise', 'Reanálise']) i.add(new Option(o, o));
+    else { i.type = tipo === 'd' ? 'date' : 'text'; if (tipo === 'n') i.inputMode = 'decimal'; if (campo === 'lote' && r.novo) i.placeholder = 'novo lote…'; }
+    i.style.minWidth = larg + 'px';
+    i.value = tipo === 'n' ? texto(r[campo]) : (r[campo] ?? '');
+    i.disabled = !podeEditar();
+    i.setAttribute('aria-label', titulo);
+    ligar(i, tr, campo, tipo);
+    td.append(i);
+  }
+  if (podeEditar()) {
+    const td = tr.insertCell(), b = el('button', '✕', 'x');
+    b.title = 'Remover lote (fica no histórico)';
+    b.onclick = () => {
+      if (r.novo || !confirm(`Remover o lote "${r.lote}"? O registro continua no histórico.`)) return;
+      descarregar(); alterar(r, 'ativo', false); desenhar();
+    };
+    td.append(b);
+  }
+}
+function ligar(i, tr, campo, tipo) {
+  const r = tr.r, td = () => i.parentElement, k = r.id + campo;
+  const gravar = () => {
+    clearTimeout(timers.get(k)?.t); timers.delete(k);
+    let v = i.value.trim();
+    if (tipo === 'n') {
+      v = v === '' ? null : Number(v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v);
+      const max = ['pureza', 'tz', 'germ'].includes(campo) ? 100 : Infinity;
+      if (v !== null && !(v >= 0 && v <= max)) { td().className = 'erro'; return; }
+    } else if (campo !== 'lote') v = v || null;
+    if (tipo === 'd' && v && v < '2000-01-01') return;   // ano ainda sendo digitado
+    td().className = '';
+    const eraNovo = r.novo;
+    alterar(r, campo, v);
+    if (eraNovo && !r.novo) { linhas.push(r); linhaNova(tr.closest('table')); }
+    atualizarCalc(tr); totais();
+  };
+  i.addEventListener('input', () => {
+    td().className = 'pend';
+    clearTimeout(timers.get(k)?.t);
+    timers.set(k, { t: setTimeout(gravar, ESPERA_MS), gravar });
+  });
+  i.addEventListener('change', gravar);
+  i.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (tipo === 's' || tipo === 'd') return;
+    e.preventDefault(); gravar();
+    const prox = e.key === 'ArrowUp' ? tr.previousElementSibling : tr.nextElementSibling;
+    prox?.querySelector(`td[data-c="${campo}"] input`)?.focus();
+  });
+}
+function descarregar() { for (const x of [...timers.values()]) x.gravar(); }
+function atualizarCalc(tr) {
+  const c = calc(tr.r);
+  for (const [, campo, tipo] of COLS) if (tipo === 'c') {
+    const td = tr.querySelector(`td[data-c="${campo}"]`);
+    td.textContent = mostraCalc(campo, c);
+    if (campo === 'alerta') td.className = c.alerta ? 'alerta' : 'calc';
+  }
+}
+function soma(rs) {
+  return rs.reduce((s, r) => { const c = calc(r); for (const k of ['peso', 'pp', 'pvc', 'pura']) s[k] += c[k] || 0; if (c.alerta) s.al++; return s; },
+    { peso: 0, pp: 0, pvc: 0, pura: 0, al: 0 });
+}
+function totais() {
+  const s = soma(daAba());
+  document.querySelectorAll('[data-tot]').forEach(td => {
+    const k = td.dataset.tot;
+    td.textContent = k === 'lote' ? 'TOTAIS' : k in s ? num(s[k]) : k === 'alerta' ? s.al + ' com alerta' : '';
+  });
+}
+function colar(e) {
+  const txt = e.clipboardData.getData('text/plain').replace(/\r/g, '').replace(/\n$/, '');
+  if (!/[\t\n]/.test(txt) || !e.target.matches('input')) return;
+  e.preventDefault();
+  const tabela = e.currentTarget;
+  let tr = e.target.closest('tr');
+  const ini = COLS.findIndex(c => c[1] === e.target.closest('td').dataset.c);
+  for (const linha of txt.split('\n')) {
+    if (!tr) break;
+    linha.split('\t').forEach((v, j) => {
+      const col = COLS[ini + j];
+      if (!col || col[2] === 'c') return;          // colunas calculadas são ignoradas
+      const i = tr.querySelector(`td[data-c="${col[1]}"] input, td[data-c="${col[1]}"] select`);
+      v = v.trim();
+      if (col[2] === 'd' && /^\d{2}\/\d{2}\/\d{4}$/.test(v)) v = v.split('/').reverse().join('-');
+      i.value = v; i.dispatchEvent(new Event('change'));
+    });
+    tr = tr.nextElementSibling ?? tabela.rows[tabela.rows.length - 1];
+  }
+}
+function resumo(box) {
+  const t = el('table', null, 'resumo'), h = t.insertRow();
+  for (const n of ['CULTIVAR', 'PESO (kg)', 'SEMENTE PURA (kg)', 'PONTOS DE PUREZA', 'PVC', 'LOTES COM ALERTA']) h.append(el('th', n));
+  const ativos = linhas.filter(r => r.ativo !== false);
+  for (const c of [...CULTIVARES, 'TOTAL']) {
+    const s = soma(c === 'TOTAL' ? ativos : ativos.filter(r => r.cultivar === c)), tr = t.insertRow();
+    for (const v of [c, num(s.peso), num(s.pura), num(s.pp), num(s.pvc), s.al]) tr.insertCell().textContent = v;
+  }
+  box.append(t);
+}
+/* ---------- configuração e auditoria (5 cliques na logo, só administrador) ---------- */
+const HIST = [['QUANDO (servidor)', 'criado_em'], ['DIGITADO EM', 'digitado_em'], ['QUEM', 'usuario_email'], ['SEMENTE', 'cultivar'], ['LOTE', 'lote'],
+  ['AÇÃO', 'acao'], ['CAMPO', 'campo'], ['ANTES', 'de'], ['DEPOIS', 'para'], ['IP', 'ip'], ['NAVEGADOR / APARELHO', 'navegador'], ['ID DO LOTE', 'lote_id']];
+const NOMES = Object.fromEntries(COLS.map(c => [c[1], c[0]]));
+const valorHist = (l, k) => {
+  if ((k === 'criado_em' || k === 'digitado_em') && l[k]) return new Date(l[k]).toLocaleString('pt-BR');
+  if (k === 'campo') return NOMES[l[k]] ?? l[k] ?? '';
+  return l[k] ?? '';
+};
+let cliques = [];
+$('#marcaArea').onclick = () => {
+  const t = Date.now();
+  cliques = [...cliques.filter(x => t - x < 3000), t];
+  if (cliques.length >= 5) { cliques = []; if (papel === 'admin') abrirConfig(); }
+};
+async function abrirConfig() {
+  descarregar(); await enviar();
+  $('#config').hidden = false;
+  historico(); listarAcessos();
+}
+function consultaLogs() {
+  let q = sb.from('ubs_log').select('*');
+  if ($('#fCult').value) q = q.eq('cultivar', $('#fCult').value);
+  if ($('#fUsuario').value.trim()) q = q.ilike('usuario_email', `%${$('#fUsuario').value.trim()}%`);
+  if ($('#fLote').value.trim()) q = q.ilike('lote', `%${$('#fLote').value.trim()}%`);
+  if ($('#fDe').value) q = q.gte('criado_em', new Date($('#fDe').value + 'T00:00:00').toISOString());
+  if ($('#fAte').value) q = q.lte('criado_em', new Date($('#fAte').value + 'T23:59:59.999').toISOString());
+  return q.order('id', { ascending: false });
+}
+async function historico() {
+  const box = $('#logs'); box.textContent = 'Carregando…';
+  const { data, error } = await consultaLogs().limit(1000);
+  box.textContent = '';
+  if (error) return box.append(el('div', 'Não foi possível ler os logs: ' + error.message, 'vazio'));
+  const t = el('table', null, 'hist'), h = t.insertRow();
+  for (const [n] of HIST) h.append(el('th', n));
+  for (const l of data) { const tr = t.insertRow(); for (const [, k] of HIST) tr.insertCell().textContent = valorHist(l, k); }
+  box.append(t, el('div', `${data.length} registro(s) na tela (máximo 1.000). A exportação traz todos os do filtro.`, 'vazio'));
+}
+async function listarAcessos() {
+  const { data, error } = await sb.rpc('ubs_listar_acessos');
+  $('#acessos').textContent = error ? error.message : data.map(a => `${a.nome || ''} <${a.email}>: ${{ admin: 'administrador', editor: 'digita', leitor: 'visualiza' }[a.papel]}`).join('  |  ');
+}
+async function salvarAcesso() {
+  const { error } = await sb.rpc('ubs_definir_acesso', { p_email: $('#aEmail').value, p_nome: $('#aNome').value, p_papel: $('#aPapel').value });
+  if (error) return alert('Não foi possível salvar: ' + error.message);
+  $('#aEmail').value = $('#aNome').value = ''; listarAcessos(); historico();
+}
+
+/* ---------- exportação ---------- */
+function baixar(nome, cab, dados) {
+  const cel = v => {
+    if (typeof v === 'number') return String(v).replace('.', ',');
+    let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s)) s = "'" + s;   // evita fórmula no Excel
+    return '"' + s.replace(/"/g, '""') + '"';
+  };
+  const csv = '\ufeff' + [cab, ...dados].map(l => l.map(cel).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function exportarPosicao() {
+  descarregar();
+  if (fila.length && !confirm('Há alterações ainda não enviadas ao servidor. Exportar mesmo assim?')) return;
+  const agora = new Date().toLocaleString('pt-BR');
+  const r = linhas.filter(x => x.ativo !== false).sort((a, b) => CULTIVARES.indexOf(a.cultivar) - CULTIVARES.indexOf(b.cultivar) || a.ordem - b.ordem);
+  baixar(`posicao_${hoje()}.csv`, ['DATA_POSICAO', 'CULTIVAR', 'CODIGO_SISTEMA', 'ID_LOTE', ...COLS.map(c => c[0])],
+    r.map(x => { const c = calc(x); return [agora, x.cultivar, CODIGOS[x.cultivar] || '', x.id,
+      ...COLS.map(([, k, t]) => t !== 'c' ? (k === 'data_laudo' ? br(x[k]) : (x[k] ?? '')) :
+        k === 'valido' ? br(c.valido) : typeof c[k] === 'number' ? Math.round(c[k] * 100) / 100 : (c[k] ?? ''))]; }));
+}
+async function exportarHistorico() {
+  try {
+    const l = [];
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await consultaLogs().range(i, i + 999);
+      if (error) throw error;
+      l.push(...data);
+      if (data.length < 1000) break;
+    }
+    baixar(`logs_${hoje()}.csv`, HIST.map(h => h[0]), l.map(x => HIST.map(([, k]) => valorHist(x, k))));
+  } catch (e) { alert('Não foi possível exportar: ' + e.message); }
+}
+async function fecharPosicao() {
+  descarregar(); await enviar();
+  if (fila.length) return alert('Envie as alterações pendentes antes de fechar.');
+  if (!confirm(`Fechar a posição de ${br(hoje())}? Guarda uma foto de todos os lotes e atualiza o TZ ANTERIOR.`)) return;
+  const { error } = await sb.rpc('ubs_fechar_posicao', { p_data: hoje() });
+  if (error) return alert('Não foi possível fechar: ' + error.message);
+  await carregar(); alert('Posição fechada.');
+}
+async function importar(arq) {
+  try {
+    const dados = JSON.parse(await arq.text());
+    if (!confirm(`Importar ${dados.length} lotes? Lotes já importados não são sobrescritos.`)) return;
+    const { error } = await sb.from('ubs_lotes').upsert(dados, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw error;
+    await carregar();
+  } catch (e) { alert('Falha na importação: ' + e.message); }
+}
+
+/* ---------- entrada ---------- */
+function mostrarLogin(msg) {
+  $('#login').hidden = false; $('#app').hidden = true; $('#usuario').hidden = true;
+  $('#loginErro').textContent = msg || '';
+}
+async function entrar(sessao) {
+  user = sessao.user;
+  const { data, error } = await sb.from('ubs_perfis').select('nome,papel').eq('user_id', user.id).maybeSingle();
+  const salvo = guarda.ler(chave('perfil'), null);
+  const perfil = error ? salvo : data;
+  if (!perfil) { await sb.auth.signOut(); return mostrarLogin(error ? 'Sem conexão.' : 'Usuário sem perfil de acesso. Fale com o administrador.'); }
+  guarda.gravar(chave('perfil'), perfil);
+  papel = perfil.papel;
+  $('#login').hidden = true; $('#app').hidden = false; $('#usuario').hidden = false;
+  $('#quem').textContent = `${perfil.nome || user.email} (${{ admin: 'administrador', editor: 'edita', leitor: 'só visualiza' }[papel]})`;
+  $('#fechar').hidden = !podeEditar();
+  fila = guarda.ler(chave('fila'), []);
+  sb.rpc('ubs_marcar_acesso').then(() => {}, () => {});
+  await enviar(); await carregar();
+  if (iniciado) return;
+  iniciado = true;
+  sb.channel('ubs').on('postgres_changes', { event: '*', schema: 'public', table: 'ubs_lotes' }, chegou).subscribe();
+  setInterval(enviar, 10000);
+  addEventListener('online', async () => { await enviar(); await carregar(); });
+  addEventListener('beforeunload', descarregar);
+}
+function chegou({ new: n }) {
+  if (!n?.id || fila.some(o => o.id === n.id)) return;
+  let r = linhas.find(x => x.id === n.id);
+  const nova = !r;
+  if (nova) { r = n; linhas.push(r); } else Object.assign(r, n);
+  salvaLocal();
+  if (aba === 'RESUMO') return desenhar();
+  if (r.cultivar !== aba) return;
+  const tr = document.querySelector(`tr[data-id="${r.id}"]`);
+  if (!tr || r.ativo === false) {
+    if (!$('#conteudo').contains(document.activeElement)) desenhar();
+    return;
+  }
+  for (const [, campo, tipo] of COLS) if (tipo !== 'c') {
+    const i = tr.querySelector(`td[data-c="${campo}"]`).firstChild;
+    if (i !== document.activeElement && !timers.has(r.id + campo)) i.value = tipo === 'n' ? texto(r[campo]) : (r[campo] ?? '');
+  }
+  atualizarCalc(tr); totais();
+}
+
+$('#logo').onload = () => { $('#logo').hidden = false; $('#marca').hidden = true; };
+$('#login').onsubmit = async e => {
+  e.preventDefault();
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('#email').value, password: $('#senha').value });
+  if (error) return mostrarLogin('E-mail ou senha inválidos, ou sem conexão.');
+  $('#senha').value = '';
+  await entrar(data.session);
+};
+$('#sair').onclick = async () => {
+  descarregar(); await enviar();
+  if (fila.length && !confirm('Há alterações não enviadas. Elas ficam neste computador até você entrar de novo. Sair?')) return;
+  await sb.auth.signOut();
+  try { localStorage.removeItem(chave('cache')); localStorage.removeItem(chave('perfil')); } catch {}
+  location.reload();
+};
+$('#expPos').onclick = exportarPosicao;
+$('#expHist').onclick = exportarHistorico;
+$('#voltar').onclick = () => { $('#config').hidden = true; $('#logs').textContent = ''; desenhar(); };
+$('#filtrar').onclick = historico;
+$('#aSalvar').onclick = salvarAcesso;
+for (const c of CULTIVARES) $('#fCult').add(new Option(c, c));
+$('#fechar').onclick = fecharPosicao;
+$('#importar').onclick = () => $('#arquivo').click();
+$('#arquivo').onchange = e => { if (e.target.files[0]) importar(e.target.files[0]); e.target.value = ''; };
+
+(async () => {
+  if (!window.supabase) return mostrarLogin('Sem internet: não foi possível carregar o sistema.');
+  sb = window.supabase.createClient(SB_URL, SB_KEY);
+  const { data } = await sb.auth.getSession();
+  data.session ? await entrar(data.session) : mostrarLogin();
+})();
+</script>
+</body>
+</html>
