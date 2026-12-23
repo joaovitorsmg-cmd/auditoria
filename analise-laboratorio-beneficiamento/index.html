@@ -103,6 +103,25 @@ footer{margin-top:auto;text-align:center;font-size:11px;color:#78909C;padding:8p
   .kpi{min-width:130px;flex-basis:130px;padding:6px 10px}.kpi b{font-size:16px}
   #app .rola{margin:0 6px;max-height:65vh}nav{padding:6px 6px 0}.barra,#kpis{padding-left:8px;padding-right:8px}
 }
+/* ações, busca e exclusão */
+td.acoes{white-space:nowrap;text-align:center;width:64px;min-width:64px}
+td.acoes button{background:none;border:0;padding:4px 5px;cursor:pointer;font-size:14px}
+td.acoes button.x{color:#B71C1C}
+#app table.edita th:nth-child(1){left:0;z-index:4}
+#app table.edita th:nth-child(2){left:auto;z-index:2}
+#app table.edita th:nth-child(3){left:64px;z-index:4}
+#app table.edita td:nth-child(1){position:sticky;left:0;z-index:1;box-shadow:none}
+#app table.edita td:nth-child(2){position:static;font-weight:400;box-shadow:none}
+#app table.edita td:nth-child(3){position:sticky;left:64px;z-index:1;font-weight:600;box-shadow:2px 0 4px rgba(0,0,0,.05)}
+#app table.edita tr.tot td:nth-child(1),#app table.edita tr.tot td:nth-child(3){z-index:3}
+#app table.edita tr.tot td:nth-child(2){z-index:1}
+#busca{padding:6px 10px;border:1px solid #bbb;border-radius:6px;min-width:190px}
+dialog{border:0;border-top:4px solid var(--azul);border-radius:12px;padding:20px;width:min(420px,92vw);box-shadow:0 16px 48px rgba(0,43,91,.3)}
+dialog::backdrop{background:rgba(0,20,45,.45)}
+dialog h3{margin:0 0 8px;color:var(--escuro)}
+dialog select,dialog input{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;margin-top:8px}
+dialog .botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+button.perigo{background:#B71C1C;border-color:#B71C1C}
 </style>
 </head>
 <body>
@@ -132,6 +151,7 @@ footer{margin-top:auto;text-align:center;font-size:11px;color:#78909C;padding:8p
     <h2 id="titulo"></h2>
     <span id="estado"></span>
     <span style="flex:1"></span>
+    <input id="busca" type="search" placeholder="Buscar lote…" aria-label="Buscar lote">
     <button class="sec" id="expPos">Exportar posição</button>
     <button class="sec" id="fechar">Fechar posição</button>
   </div>
@@ -140,8 +160,16 @@ footer{margin-top:auto;text-align:center;font-size:11px;color:#78909C;padding:8p
 </main>
 <footer>Agroquima Produtos Agropecuários</footer>
 
+<dialog id="excluir">
+  <h3>Excluir lote</h3>
+  <div id="exResumo"></div>
+  <select id="exMotivo" aria-label="Motivo"><option value="">Escolha o motivo…</option><option>Consumido na produção</option><option>Lançamento errado ou duplicado</option><option>Descarte</option><option>Transferência</option><option>Outro</option></select>
+  <input id="exDetalhe" placeholder="Detalhe (opcional; obrigatório em Outro)" maxlength="200" aria-label="Detalhe">
+  <div class="botoes"><button class="sec" id="exCancelar" type="button">Cancelar</button><button class="perigo" id="exOk" type="button">Excluir lote</button></div>
+</dialog>
+
 <section id="config" hidden>
-  <div class="topo"><strong>Configuração e auditoria</strong><span style="flex:1"></span><button class="sec" id="voltar">Voltar</button></div>
+  <div class="topo"><strong>Configuração e auditoria</strong><span id="umLote"></span><span style="flex:1"></span><button class="sec" id="verExcluidos">Lotes excluídos</button><button class="sec" id="voltar">Voltar</button></div>
   <div class="barra">
     <select id="fCult" aria-label="Semente"><option value="">Todas as sementes</option></select>
     <input id="fUsuario" placeholder="Usuário" aria-label="Usuário">
@@ -225,7 +253,7 @@ function calc(r) {
   }
   return { peso, vc, pp: peso == null ? null : peso * (+r.pureza || 0), pvc: peso == null ? null : peso * vc,
     pura: peso == null ? null : peso * (+r.pureza || 0) / 100, valido, alerta: al.join('; '),
-    lancado: r.atualizado_em ? new Date(r.atualizado_em).toLocaleString('pt-BR') : '', tz_anterior: r.tz_anterior };
+    lancado: r.atualizado_em ? new Date(r.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '', tz_anterior: r.tz_anterior };
 }
 function mostraCalc(campo, c) {
   if (campo === 'vc') return num(c.vc, 2);
@@ -244,7 +272,7 @@ function estado(msg) {
 }
 function salvaLocal() { guarda.gravar(chave('cache'), linhas); guarda.gravar(chave('fila'), fila); }
 
-function alterar(r, campo, valor) {
+function alterar(r, campo, valor, extra = {}) {
   if ((r[campo] ?? null) === valor || (r.novo && (valor === null || valor === ''))) return;
   r[campo] = valor;
   const agora = new Date().toISOString();
@@ -252,7 +280,7 @@ function alterar(r, campo, valor) {
     delete r.novo;
     const dados = { id: r.id, cultivar: r.cultivar, ordem: r.ordem, lote: r.lote || '', [campo]: valor, digitado_em: agora };
     fila.push({ tipo: 'criar', id: r.id, dados });
-  } else fila.push({ tipo: 'mudar', id: r.id, dados: { [campo]: valor, digitado_em: agora } });
+  } else fila.push({ tipo: 'mudar', id: r.id, dados: { [campo]: valor, ...extra, digitado_em: agora } });
   r.atualizado_em = agora;
   salvaLocal(); estado(); enviar();
 }
@@ -322,18 +350,27 @@ function desenharAbas() {
 function desenhar() {
   desenharAbas();
   $('#titulo').textContent = aba;
-  const box = $('#conteudo'); box.textContent = '';
+  const box = $('#conteudo'), mesma = box.dataset.aba === aba, topo = box.scrollTop, lado = box.scrollLeft;
+  box.textContent = ''; box.dataset.aba = aba;
+  $('#busca').hidden = aba === 'RESUMO';
   if (aba === 'RESUMO') { indicadores(linhas.filter(r => r.ativo !== false)); return resumo(box); }
   const t = el('table'), head = t.insertRow();
+  if (podeEditar()) { t.className = 'edita'; head.append(el('th', 'AÇÕES')); }
   for (const c of COLS) head.append(el('th', c[0]));
-  if (podeEditar()) head.append(el('th', ''));
   const tot = t.insertRow(); tot.className = 'tot';
+  if (podeEditar()) tot.insertCell().className = 'acoes';
   for (const c of COLS) { const td = tot.insertCell(); td.dataset.tot = c[1]; }
-  if (podeEditar()) tot.insertCell();
   daAba().forEach(r => linhaTabela(t, r));
   if (podeEditar()) linhaNova(t);
   t.addEventListener('paste', colar);
-  box.append(t); totais();
+  box.append(t); totais(); filtrarLotes();
+  if (mesma) { box.scrollTop = topo; box.scrollLeft = lado; }
+}
+function filtrarLotes() {
+  const q = $('#busca').value.trim().toLowerCase();
+  document.querySelectorAll('#conteudo tr[data-id]').forEach(tr => {
+    tr.hidden = !!q && !tr.r.novo && !String(tr.r.lote || '').toLowerCase().includes(q);
+  });
 }
 function linhaNova(t) {
   const ordem = Math.max(0, ...daAba().map(r => r.ordem)) + 1;
@@ -343,6 +380,17 @@ function linhaNova(t) {
 function linhaTabela(t, r) {
   const tr = t.insertRow(); tr.dataset.id = r.id; tr.r = r;
   const c = calc(r);
+  if (podeEditar()) {
+    const td = tr.insertCell(); td.className = 'acoes';
+    const b = el('button', '✕', 'x'); b.type = 'button'; b.title = 'Excluir lote (fica registrado)'; b.setAttribute('aria-label', b.title);
+    b.onclick = () => pedirExclusao(r);
+    td.append(b);
+    if (papel === 'admin') {
+      const h = el('button', '🕘'); h.type = 'button'; h.title = 'Histórico deste lote'; h.setAttribute('aria-label', h.title);
+      h.onclick = () => { if (!r.novo) abrirConfig(r); };
+      td.append(h);
+    }
+  }
   for (const [titulo, campo, tipo, larg] of COLS) {
     const td = tr.insertCell(); td.dataset.c = campo;
     if (tipo === 'c') { td.className = campo === 'alerta' && c.alerta ? 'alerta' : 'calc'; td.textContent = mostraCalc(campo, c); continue; }
@@ -364,15 +412,23 @@ function linhaTabela(t, r) {
     ligar(i, tr, campo, tipo);
     td.append(i);
   }
-  if (podeEditar()) {
-    const td = tr.insertCell(), b = el('button', '✕', 'x');
-    b.title = 'Remover lote (fica no histórico)';
-    b.onclick = () => {
-      if (r.novo || !confirm(`Remover o lote "${r.lote}"? O registro continua no histórico.`)) return;
-      descarregar(); alterar(r, 'ativo', false); desenhar();
-    };
-    td.append(b);
-  }
+}
+let aExcluir = null;
+function pedirExclusao(r) {
+  descarregar();
+  if (r.novo) return;
+  aExcluir = r;
+  const c = calc(r);
+  $('#exResumo').textContent = `${r.cultivar} · lote "${r.lote || '(sem nome)'}" · ${num(c.peso) || 0} kg · PVC ${num(c.pvc) || 0}`;
+  $('#exMotivo').value = $('#exDetalhe').value = '';
+  $('#excluir').showModal();
+}
+function confirmarExclusao() {
+  const m = $('#exMotivo').value, d = $('#exDetalhe').value.trim();
+  if (!m || (m === 'Outro' && !d)) return (m ? $('#exDetalhe') : $('#exMotivo')).focus();
+  $('#excluir').close();
+  alterar(aExcluir, 'ativo', false, { motivo_remocao: d ? `${m} - ${d}` : m });
+  desenhar();
 }
 function ligar(i, tr, campo, tipo) {
   const r = tr.r, td = () => i.parentElement, k = r.id + campo;
@@ -477,13 +533,44 @@ $('#marcaArea').onclick = () => {
   cliques = [...cliques.filter(x => t - x < 3000), t];
   if (cliques.length >= 5) { cliques = []; if (papel === 'admin') abrirConfig(); }
 };
-async function abrirConfig() {
+let loteFiltro = null;
+async function abrirConfig(r) {
   descarregar(); await enviar();
+  loteFiltro = r?.id ?? null;
+  $('#umLote').textContent = r ? `— histórico do lote "${r.lote}" (${r.cultivar})` : '';
+  if (r) for (const i of ['#fCult', '#fUsuario', '#fLote', '#fDe', '#fAte']) $(i).value = '';
   $('#config').hidden = false;
   historico(); listarAcessos();
 }
+async function excluidos() {
+  const box = $('#logs'); box.textContent = 'Carregando…';
+  const [a, b] = await Promise.all([
+    sb.from('ubs_lotes').select('*').eq('ativo', false).order('atualizado_em', { ascending: false }).limit(1000),
+    sb.from('ubs_log').select('*').eq('acao', 'EXCLUIU').order('id', { ascending: false }).limit(1000)]);
+  box.textContent = '';
+  if (a.error || b.error) return box.append(el('div', 'Não foi possível ler: ' + (a.error || b.error).message, 'vazio'));
+  const lista = a.data.filter(r => !$('#fCult').value || r.cultivar === $('#fCult').value);
+  if (!lista.length) return box.append(el('div', 'Nenhum lote excluído.', 'vazio'));
+  const t = el('table', null, 'hist'), h = t.insertRow();
+  for (const n of ['SEMENTE', 'LOTE', 'PESO (kg)', 'PUREZA', 'TZ', 'EXCLUÍDO EM', 'POR', 'MOTIVO', '']) h.append(el('th', n));
+  for (const r of lista) {
+    const l = b.data.find(x => x.lote_id === r.id) || {}, tr = t.insertRow();
+    for (const v of [r.cultivar, r.lote || '(sem nome)', num(calc(r).peso), fmt(r.pureza), fmt(r.tz),
+      l.criado_em ? new Date(l.criado_em).toLocaleString('pt-BR') : '', l.usuario_email || '', r.motivo_remocao || (l.para || '').replace('Motivo: ', '')]) tr.insertCell().textContent = v;
+    const bt = el('button', 'Restaurar'); bt.type = 'button';
+    bt.onclick = async () => {
+      bt.disabled = true;
+      const { error } = await sb.from('ubs_lotes').update({ ativo: true, digitado_em: new Date().toISOString() }).eq('id', r.id).select();
+      if (error) { bt.disabled = false; return alert('Não foi possível restaurar: ' + error.message); }
+      await carregar(); excluidos();
+    };
+    tr.insertCell().append(bt);
+  }
+  box.append(t);
+}
 function consultaLogs() {
   let q = sb.from('ubs_log').select('*');
+  if (loteFiltro) q = q.eq('lote_id', loteFiltro);
   if ($('#fCult').value) q = q.eq('cultivar', $('#fCult').value);
   if ($('#fUsuario').value.trim()) q = q.ilike('usuario_email', `%${$('#fUsuario').value.trim()}%`);
   if ($('#fLote').value.trim()) q = q.ilike('lote', `%${$('#fLote').value.trim()}%`);
@@ -512,6 +599,7 @@ async function salvarAcesso() {
 }
 
 /* ---------- exportação ---------- */
+const evento = a => { if (user) sb.rpc('ubs_marcar_evento', { p_acao: a }).then(() => {}, () => {}); };
 function baixar(nome, cab, dados) {
   const cel = v => {
     if (typeof v === 'number') return String(v).replace('.', ',');
@@ -528,6 +616,7 @@ function exportarPosicao() {
   if (fila.length && !confirm('Há alterações ainda não enviadas ao servidor. Exportar mesmo assim?')) return;
   const agora = new Date().toLocaleString('pt-BR');
   const r = linhas.filter(x => x.ativo !== false).sort((a, b) => CULTIVARES.indexOf(a.cultivar) - CULTIVARES.indexOf(b.cultivar) || a.ordem - b.ordem);
+  evento('EXPORTOU POSIÇÃO');
   baixar(`posicao_${hoje()}.csv`, ['DATA_POSICAO', 'CULTIVAR', 'CODIGO_SISTEMA', 'ID_LOTE', ...COLS.map(c => c[0])],
     r.map(x => { const c = calc(x); return [agora, x.cultivar, CODIGOS[x.cultivar] || '', x.id,
       ...COLS.map(([, k, t]) => t !== 'c' ? (k === 'data_laudo' ? br(x[k]) : (x[k] ?? '')) :
@@ -542,6 +631,7 @@ async function exportarHistorico() {
       l.push(...data);
       if (data.length < 1000) break;
     }
+    evento('EXPORTOU LOGS');
     baixar(`logs_${hoje()}.csv`, HIST.map(h => h[0]), l.map(x => HIST.map(([, k]) => valorHist(x, k))));
   } catch (e) { alert('Não foi possível exportar: ' + e.message); }
 }
@@ -551,6 +641,7 @@ async function fecharPosicao() {
   if (!confirm(`Fechar a posição de ${br(hoje())}? Guarda uma foto de todos os lotes e atualiza o TZ ANTERIOR.`)) return;
   const { error } = await sb.rpc('ubs_fechar_posicao', { p_data: hoje() });
   if (error) return alert('Não foi possível fechar: ' + error.message);
+  evento('FECHOU POSIÇÃO');
   await carregar(); alert('Posição fechada.');
 }
 async function importar(arq) {
@@ -651,7 +742,11 @@ $('#abrirLogin').onclick = () => mostrarLogin();
 $('#cancelarLogin').onclick = visualizar;
 $('#expPos').onclick = exportarPosicao;
 $('#expHist').onclick = exportarHistorico;
-$('#voltar').onclick = () => { $('#config').hidden = true; $('#logs').textContent = ''; desenhar(); };
+$('#voltar').onclick = () => { loteFiltro = null; $('#config').hidden = true; $('#logs').textContent = ''; desenhar(); };
+$('#verExcluidos').onclick = excluidos;
+$('#busca').oninput = filtrarLotes;
+$('#exOk').onclick = confirmarExclusao;
+$('#exCancelar').onclick = () => $('#excluir').close();
 $('#filtrar').onclick = historico;
 $('#aSalvar').onclick = salvarAcesso;
 for (const c of CULTIVARES) $('#fCult').add(new Option(c, c));
