@@ -156,7 +156,7 @@ button.perigo{background:#B71C1C;border-color:#B71C1C}
     <span id="estado"></span>
     <span style="flex:1"></span>
     <input id="busca" type="search" placeholder="Buscar lote…" aria-label="Buscar lote">
-    <button class="sec" id="expPos">Exportar posição</button>
+    <button class="sec" id="expPos">Exportar Excel</button>
     <button class="sec" id="fechar">Fechar posição</button>
   </div>
   <div id="kpis"></div>
@@ -354,6 +354,7 @@ function desenharAbas() {
 function desenhar() {
   desenharAbas();
   $('#titulo').textContent = aba;
+  $('#expPos').textContent = aba === 'RESUMO' ? 'Exportar todas (Excel)' : 'Exportar Excel';
   const box = $('#conteudo'), mesma = box.dataset.aba === aba, topo = box.scrollTop, lado = box.scrollLeft;
   box.textContent = ''; box.dataset.aba = aba;
   $('#busca').hidden = aba === 'RESUMO';
@@ -630,16 +631,85 @@ function baixar(nome, cab, dados) {
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-function exportarPosicao() {
+/* layout das planilhas originais (só títulos e larguras, sem dados) */
+const MODELOS = {"MARANDU":{"t":"MARANDU  ","h":["LOTE","N.SC","Kg. SC","PESO","PUREZA","TZ","GERM.","VC","PP","PVC"],"o":"OUTRAS SEMENTES","w":[9.1,40.3,7.6,8.7,10.1,12.6,11.0,7.0,12.6,13.6,15.7,41.4,65.1],"g":32,"y2":1,"lm":1},"XARAÉS":{"t":"XARAES ","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","PP","PVC"],"o":"OUTRAS SEMENTES ","w":[9.1,42.1,9.1,9.1,9.1,9.1,9.1,9.1,9.1,10.1,10.1,9.8,50.6],"g":32,"y1":0,"lm":1},"PIATÃ":{"t":"PIATÃ ","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","PP","PVC"],"o":"Outras sementes","w":[8.8,38.1,9.4,9.1,9.1,9.1,9.1,8.6,9.1,12.1,10.1,86.8,19.9],"g":22,"y1":0},"PAIAGUÁS":{"t":"PAIAGUAS SAFRA 2020/2021","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","P.P","PVC"],"o":"OUTRAS SEMENTES","w":[9.1,41.3,9.1,10.3,9.1,10.8,9.1,9.1,9.1,11.3,12.0,9.1,77.8],"g":5,"y1":0,"lm":1,"sub":"PAIAGUÁS"},"DECUMBENS":{"t":"DECUMBENS","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","P.P","P.VC"],"o":"OUTRAS SEMENTES","w":[9.1,31.1,9.1,9.1,9.1,9.1,9.1,9.1,10.1,12.1,13.8,11.0,94.3],"g":14,"y1":0,"lm":1},"HUMIDICOLA":{"t":"HUMIDICOLA","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","P.P","P.VC"],"o":"OUTRAS SEMENTES","w":[9.1,49.9,9.1,10.3,9.1,8.3,9.1,9.1,9.1,11.3,12.0,144.0,2.3],"g":32,"y1":0},"LLANERO":{"t":" LLANERO ","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","P.P","PVC"],"o":"OUTRAS SEMENTES","w":[9.1,34.6,9.1,10.3,9.1,10.8,9.1,7.0,9.1,11.3,12.0,128.6,11.5],"g":17,"y1":0},"CARINÁS":{"t":"carinás","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","P.P","P.VC"],"o":"OUTRAS SEMENTES","w":[9.1,31.1,9.1,9.1,9.1,9.1,9.1,9.1,10.1,12.1,13.8,11.0,94.3],"g":5,"y1":0,"lm":1},"MOMBAÇA":{"t":"MOMBAÇA ","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","Germ.","VC","P.P","P.VC"],"o":"OUTRAS SEMENTES","w":[10.0,35.1,9.3,9.3,10.1,9.3,9.3,6.6,9.3,15.1,14.8,4.3,80.1],"g":12,"y1":0,"lm":1},"ZURI":{"t":"BRS Zuri ","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","P.P","P.VC"],"o":"OUTRAS SEMENTES","w":[9.1,34.0,9.1,9.1,9.6,9.1,9.1,9.1,12.8,10.1,10.1,121.7,9.1],"g":28,"y1":1},"TAMANI":{"t":"BRS TAMANI ","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","P.P","P.VC"],"o":"OUTRAS SEMENTES","w":[9.1,34.7,9.1,9.1,9.1,9.1,9.1,7.0,12.8,10.1,10.1,9.1,91.8],"g":18,"y1":0},"MIYAGUI":{"t":"BRS Miyagui ","h":["LOTE","N.SC","KQ. SC","PESO","PUREZA","TZ","GERM.","VC","P.P","P.VC"],"o":"OUTRAS SEMENTES","w":[11.0,32.0,9.1,9.1,9.6,9.1,9.1,9.1,12.8,10.1,10.1,89.1,9.1],"g":18,"y1":0}};
+let libExcel;
+const carregarExcel = () => libExcel ||= new Promise((ok, falha) => {
+  if (window.ExcelJS) return ok();
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+  s.onload = ok; s.onerror = () => { libExcel = null; s.remove(); falha(new Error('sem conexão para gerar o Excel')); };
+  document.head.append(s);
+});
+function folha(wb, cultivar) {
+  const m = MODELOS[cultivar], ws = wb.addWorksheet(cultivar, { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const ult = m.lm ? 13 : 12, linha = { style: 'thin' };
+  ws.columns = m.w.slice(0, ult).map(width => ({ width }));
+  const cel = (r, c, valor, { cor, fundo, lado = 'center', fmt } = {}) => {
+    const x = ws.getCell(r, c);
+    if (valor !== null && valor !== undefined && valor !== '') x.value = valor;
+    x.font = { name: 'Arial', size: 10, bold: true, color: { argb: cor || 'FF000000' } };
+    x.border = { top: linha, left: linha, bottom: linha, right: linha };
+    x.alignment = { horizontal: lado, vertical: 'middle' };
+    if (fundo) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fundo } };
+    if (fmt) x.numFmt = fmt;
+  };
+  const amarelo = 'FFFFFF00', vermelho = 'FFFF0000';
+  const unir = r => { if (m.lm) ws.mergeCells(r, 12, r, 13); };
+  for (let c = 1; c <= ult; c++) cel(1, c, c === 1 ? 'GALPÃO' : c === 2 ? m.t : c === 12 ? m.o : '',
+    { fundo: m.y1 !== undefined && c - 1 >= m.y1 ? amarelo : null, lado: 'left' });
+  unir(1);
+  let r = 2;
+  if (m.sub) { cel(r, 1, m.sub, { cor: vermelho, lado: 'left' }); ws.mergeCells(r, 1, r, 4); r++; }
+  for (let c = 1; c <= ult; c++) cel(r, c, c >= 2 && c <= 11 ? m.h[c - 2] : '', { cor: vermelho, fundo: m.y2 ? amarelo : null });
+  unir(r);
+  const primeira = ++r;
+  const lotes = linhas.filter(x => x.ativo !== false && x.cultivar === cultivar).sort((a, b) => a.ordem - b.ordem);
+  let total = 0;
+  const escrever = x => {
+    const o = { cor: x?.destaque ? vermelho : null }, n = v => v === null || v === undefined || v === '' ? null : +v;
+    const c = x ? calc(x) : {}, peso = c.peso || 0, vc = c.vc || 0, pp = c.pp || 0, pvc = c.pvc || 0;
+    total += pvc;
+    const g = x?.galpao ?? '';
+    cel(r, 1, /^\d+$/.test(g) ? +g : g, o);
+    cel(r, 2, x?.lote || '', o);
+    cel(r, 3, n(x?.n_sc), o);
+    cel(r, 4, n(x?.kg_sc), o);
+    cel(r, 5, { formula: `C${r}*D${r}`, result: peso }, o);
+    cel(r, 6, n(x?.pureza), o);
+    cel(r, 7, n(x?.tz), o);
+    cel(r, 8, n(x?.germ), o);
+    cel(r, 9, { formula: `F${r}*G${r}/100`, result: vc }, { ...o, fmt: '0.0' });
+    cel(r, 10, { formula: `F${r}*E${r}`, result: pp }, { ...o, fmt: '0' });
+    cel(r, 11, { formula: `I${r}*E${r}`, result: pvc }, { ...o, fmt: '0' });
+    cel(r, 12, x?.outras_sementes || '', { ...o, lado: 'left' });
+    if (m.lm) cel(r, 13, '', o);
+    unir(r); r++;
+  };
+  lotes.forEach(escrever);
+  escrever(null); escrever(null);
+  const vazia = () => { for (let c = 1; c <= ult; c++) cel(r, c, ''); unir(r); r++; };
+  vazia();
+  const linhaTotal = r;
+  vazia();
+  cel(linhaTotal, 11, { formula: `SUM(K${primeira}:K${linhaTotal - 1})`, result: total }, { fmt: '0' });
+  while (r <= m.g) vazia();
+}
+async function exportarPosicao() {
   descarregar();
   if (fila.length && !confirm('Há alterações ainda não enviadas ao servidor. Exportar mesmo assim?')) return;
-  const agora = new Date().toLocaleString('pt-BR');
-  const r = linhas.filter(x => x.ativo !== false).sort((a, b) => CULTIVARES.indexOf(a.cultivar) - CULTIVARES.indexOf(b.cultivar) || a.ordem - b.ordem);
-  evento('EXPORTOU POSIÇÃO');
-  baixar(`posicao_${hoje()}.csv`, ['DATA_POSICAO', 'CULTIVAR', 'CODIGO_SISTEMA', 'ID_LOTE', ...COLS.map(c => c[0])],
-    r.map(x => { const c = calc(x); return [agora, x.cultivar, CODIGOS[x.cultivar] || '', x.id,
-      ...COLS.map(([, k, t]) => t !== 'c' ? (k === 'data_laudo' ? br(x[k]) : (x[k] ?? '')) :
-        k === 'valido' ? br(c.valido) : typeof c[k] === 'number' ? Math.round(c[k] * 100) / 100 : (c[k] ?? ''))]; }));
+  const bt = $('#expPos'), todos = aba === 'RESUMO', nome = todos ? 'UBS_todas_as_sementes' : aba;
+  bt.disabled = true;
+  try {
+    await carregarExcel();
+    const wb = new ExcelJS.Workbook();
+    for (const c of todos ? CULTIVARES : [aba]) folha(wb, c);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `${nome}_${hoje()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    evento('EXPORTOU POSIÇÃO');
+  } catch (e) { alert('Não foi possível exportar: ' + e.message); }
+  finally { bt.disabled = false; }
 }
 async function exportarHistorico() {
   try {
