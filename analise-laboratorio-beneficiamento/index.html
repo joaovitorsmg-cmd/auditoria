@@ -33,7 +33,8 @@ nav button.on{background:var(--azul);color:#fff}
 table{border-collapse:separate;border-spacing:0;white-space:nowrap}
 th,td{border-right:1px solid #ccc;border-bottom:1px solid #ccc;padding:0}
 th{background:var(--escuro);color:#fff;padding:6px;position:sticky;top:0;z-index:2;font-size:11px}
-tr.tot td{position:sticky;top:28px;background:#dce9f8;font-weight:bold;padding:5px 6px;z-index:1;text-align:right}
+tr.tot td{position:sticky;bottom:0;background:#dce9f8;border-top:2px solid var(--azul);font-weight:bold;padding:5px 6px;z-index:1;text-align:right}
+td input,td select{scroll-margin-top:32px;scroll-margin-bottom:36px}
 td.calc{background:#f2f2f2;padding:4px 6px;text-align:right}
 td input,td select{border:0;padding:5px 6px;width:100%;background:transparent;color:#0033aa}
 td input:focus,td select:focus{outline:2px solid var(--claro);background:#fff}
@@ -80,9 +81,9 @@ nav button small{margin-left:5px;font-weight:400;opacity:.7}
 #app .rola{margin:0 16px;border-radius:8px;border-color:#cfd8e3;max-height:max(320px,calc(100vh - 275px))}
 #app table{min-width:100%}
 th{letter-spacing:.3px}
-#app tr:not(.tot):not(:first-child) td{background-color:#fff}
+#app tr:not(.tot) td{background-color:#fff}
 #app tr:nth-child(even):not(.tot) td{background-color:#f7f9fc}
-#app tr:not(.tot):not(:first-child):hover td{background-color:#E3F2FD}
+#app tr:not(.tot):hover td{background-color:#E3F2FD}
 #app tr:not(.tot) td.calc{color:#263238;font-variant-numeric:tabular-nums}
 #app tr:not(.tot) td.pend{background-color:#fff7cc}
 #app tr:not(.tot) td.erro{background-color:#f8d0d0}
@@ -104,17 +105,20 @@ footer{margin-top:auto;text-align:center;font-size:11px;color:#78909C;padding:8p
   #app .rola{margin:0 6px;max-height:65vh}nav{padding:6px 6px 0}.barra,#kpis{padding-left:8px;padding-right:8px}
 }
 /* ações, busca e exclusão */
-td.acoes{white-space:nowrap;text-align:center;width:64px;min-width:64px}
+td.acoes{white-space:nowrap;text-align:center;width:92px;min-width:92px}
 td.acoes button{background:none;border:0;padding:4px 5px;cursor:pointer;font-size:14px}
 td.acoes button.x{color:#B71C1C}
+td.acoes button.cor{color:#D00000;font-weight:900;border-radius:4px;line-height:1}
+td.acoes button.cor[aria-pressed=true]{background:#D00000;color:#fff}
+#app tr.vermelha td:not(.acoes),#app tr.vermelha td:not(.acoes) input,#app tr.vermelha td:not(.acoes) select{color:#D00000}
 #app table.edita th:nth-child(1){left:0;z-index:4}
 #app table.edita th:nth-child(2){left:auto;z-index:2}
-#app table.edita th:nth-child(3){left:64px;z-index:4}
+#app table.edita th:nth-child(3){left:92px;z-index:4}
 #app table.edita td:nth-child(1){position:sticky;left:0;z-index:1;box-shadow:none}
 #app table.edita td:nth-child(2){position:static;font-weight:400;box-shadow:none}
-#app table.edita td:nth-child(3){position:sticky;left:64px;z-index:1;font-weight:600;box-shadow:2px 0 4px rgba(0,0,0,.05)}
+#app table.edita td:nth-child(3){position:sticky;left:92px;z-index:1;font-weight:600;box-shadow:2px 0 4px rgba(0,0,0,.05)}
 #app table.edita tr.tot td:nth-child(1),#app table.edita tr.tot td:nth-child(3){z-index:3}
-#app table.edita tr.tot td:nth-child(2){z-index:1}
+#app table.edita tr.tot td:nth-child(2){position:sticky;left:auto;z-index:2}
 #busca{padding:6px 10px;border:1px solid #bbb;border-radius:6px;min-width:190px}
 dialog{border:0;border-top:4px solid var(--azul);border-radius:12px;padding:20px;width:min(420px,92vw);box-shadow:0 16px 48px rgba(0,43,91,.3)}
 dialog::backdrop{background:rgba(0,20,45,.45)}
@@ -354,14 +358,14 @@ function desenhar() {
   box.textContent = ''; box.dataset.aba = aba;
   $('#busca').hidden = aba === 'RESUMO';
   if (aba === 'RESUMO') { indicadores(linhas.filter(r => r.ativo !== false)); return resumo(box); }
-  const t = el('table'), head = t.insertRow();
+  const t = el('table'), head = t.createTHead().insertRow(), corpo = t.createTBody();
   if (podeEditar()) { t.className = 'edita'; head.append(el('th', 'AÇÕES')); }
   for (const c of COLS) head.append(el('th', c[0]));
-  const tot = t.insertRow(); tot.className = 'tot';
+  daAba().forEach(r => linhaTabela(corpo, r));
+  if (podeEditar()) linhaNova(corpo);
+  const tot = t.createTFoot().insertRow(); tot.className = 'tot';
   if (podeEditar()) tot.insertCell().className = 'acoes';
   for (const c of COLS) { const td = tot.insertCell(); td.dataset.tot = c[1]; }
-  daAba().forEach(r => linhaTabela(t, r));
-  if (podeEditar()) linhaNova(t);
   t.addEventListener('paste', colar);
   box.append(t); totais(); filtrarLotes();
   if (mesma) { box.scrollTop = topo; box.scrollLeft = lado; }
@@ -380,11 +384,15 @@ function linhaNova(t) {
 function linhaTabela(t, r) {
   const tr = t.insertRow(); tr.dataset.id = r.id; tr.r = r;
   const c = calc(r);
+  tr.classList.toggle('vermelha', !!r.destaque);
   if (podeEditar()) {
     const td = tr.insertCell(); td.className = 'acoes';
     const b = el('button', '✕', 'x'); b.type = 'button'; b.title = 'Excluir lote (fica registrado)'; b.setAttribute('aria-label', b.title);
     b.onclick = () => pedirExclusao(r);
-    td.append(b);
+    const v = el('button', 'A', 'cor'); v.type = 'button'; v.title = 'Pintar a linha de vermelho (clique de novo para tirar)';
+    v.setAttribute('aria-label', v.title); v.setAttribute('aria-pressed', !!r.destaque);
+    v.onclick = () => pintar(tr);
+    td.append(b, v);
     if (papel === 'admin') {
       const h = el('button', '🕘'); h.type = 'button'; h.title = 'Histórico deste lote'; h.setAttribute('aria-label', h.title);
       h.onclick = () => { if (!r.novo) abrirConfig(r); };
@@ -412,6 +420,17 @@ function linhaTabela(t, r) {
     ligar(i, tr, campo, tipo);
     td.append(i);
   }
+}
+function pintar(tr) {
+  descarregar();
+  const r = tr.r;
+  if (r.novo) return;
+  alterar(r, 'destaque', !r.destaque);
+  marcarCor(tr);
+}
+function marcarCor(tr) {
+  tr.classList.toggle('vermelha', !!tr.r.destaque);
+  tr.querySelector('button.cor')?.setAttribute('aria-pressed', !!tr.r.destaque);
 }
 let aExcluir = null;
 function pedirExclusao(r) {
@@ -444,7 +463,7 @@ function ligar(i, tr, campo, tipo) {
     td().className = '';
     const eraNovo = r.novo;
     alterar(r, campo, v);
-    if (eraNovo && !r.novo) { linhas.push(r); linhaNova(tr.closest('table')); }
+    if (eraNovo && !r.novo) { linhas.push(r); linhaNova(tr.parentElement); }
     atualizarCalc(tr); totais();
   };
   i.addEventListener('input', () => {
@@ -505,7 +524,7 @@ function colar(e) {
       if (col[2] === 'd' && /^\d{2}\/\d{2}\/\d{4}$/.test(v)) v = v.split('/').reverse().join('-');
       i.value = v; i.dispatchEvent(new Event('change'));
     });
-    tr = tr.nextElementSibling ?? tabela.rows[tabela.rows.length - 1];
+    tr = tr.nextElementSibling ?? tabela.tBodies[0].lastElementChild;
   }
 }
 function resumo(box) {
@@ -521,7 +540,7 @@ function resumo(box) {
 /* ---------- configuração e auditoria (5 cliques na logo, só administrador) ---------- */
 const HIST = [['QUANDO (servidor)', 'criado_em'], ['DIGITADO EM', 'digitado_em'], ['QUEM', 'usuario_email'], ['SEMENTE', 'cultivar'], ['LOTE', 'lote'],
   ['AÇÃO', 'acao'], ['CAMPO', 'campo'], ['ANTES', 'de'], ['DEPOIS', 'para'], ['IP', 'ip'], ['NAVEGADOR / APARELHO', 'navegador'], ['ID DO LOTE', 'lote_id']];
-const NOMES = Object.fromEntries(COLS.map(c => [c[1], c[0]]));
+const NOMES = { ...Object.fromEntries(COLS.map(c => [c[1], c[0]])), destaque: 'COR DA LINHA' };
 const valorHist = (l, k) => {
   if ((k === 'criado_em' || k === 'digitado_em') && l[k]) return new Date(l[k]).toLocaleString('pt-BR');
   if (k === 'campo') return NOMES[l[k]] ?? l[k] ?? '';
@@ -656,7 +675,7 @@ async function importar(arq) {
 
 /* ---------- entrada ---------- */
 /* sem senha: somente leitura (o banco só libera SELECT dos lotes ativos) */
-const COL_PUBLICAS = 'id,cultivar,ordem,galpao,lote,n_sc,kg_sc,pureza,tz,germ,outras_sementes,data_laudo,tipo_laudo,num_laudo,tz_anterior,ativo,criado_em,atualizado_em';
+const COL_PUBLICAS = 'id,cultivar,ordem,galpao,lote,n_sc,kg_sc,pureza,tz,germ,outras_sementes,data_laudo,tipo_laudo,num_laudo,tz_anterior,ativo,destaque,criado_em,atualizado_em';
 let relogioPublico;
 async function carregarPublico() {
   if (user) return;
@@ -721,7 +740,7 @@ function chegou({ new: n }) {
     const i = tr.querySelector(`td[data-c="${campo}"]`).firstChild;
     if (i !== document.activeElement && !timers.has(r.id + campo)) i.value = tipo === 'n' ? fmt(r[campo]) : (r[campo] ?? '');
   }
-  atualizarCalc(tr); totais();
+  marcarCor(tr); atualizarCalc(tr); totais();
 }
 
 $('#login').onsubmit = async e => {
