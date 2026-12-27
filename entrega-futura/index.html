@@ -936,7 +936,7 @@ function pill(s){return `<span class="pill ${s}">${STAT_LABEL[s]}</span>`;}
 
 /* helpers REST do Supabase — sem SDK, sem dependência extra */
 function sbHeaders(cfg){
-  return {"apikey": cfg.sbKey, "Authorization": "Bearer " + cfg.sbKey, "Content-Type":"application/json"};
+  return {"apikey": cfg.sbKey, "Content-Type":"application/json"};
 }
 async function sbRead(cfg, key){
   const res = await fetch(`${cfg.sbUrl}/rest/v1/ef_sync?key=eq.${encodeURIComponent(key)}&select=data`, {headers: sbHeaders(cfg)});
