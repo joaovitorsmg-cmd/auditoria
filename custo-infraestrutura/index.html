@@ -993,6 +993,8 @@ function handleFile(e){const f=e.target.files[0];if(f)processFile(f);}
 function processFile(file){
   const st=document.getElementById('up-status');
   st.textContent='Lendo arquivo...';
+  const btnTop=document.getElementById('btn-upload-top');
+  if(btnTop){btnTop.disabled=true;btnTop.textContent='⬆ Processando...';}
   const reader=new FileReader();
   reader.onload=async function(e){
     try{
@@ -1029,8 +1031,8 @@ function processFile(file){
       }
       st.textContent='✅ '+nd.length+' registros lidos! Salvando no banco...';
       await saveToSupabase(nd, st);
-      setTimeout(()=>{hideUpload();},700);
-    }catch(err){st.textContent='❌ Erro: '+err.message;console.error(err);}
+      setTimeout(()=>{hideUpload(); if(btnTop){btnTop.disabled=false;btnTop.textContent='⬆ Atualizar planilha';}},700);
+    }catch(err){st.textContent='❌ Erro: '+err.message;console.error(err);if(btnTop){btnTop.disabled=false;btnTop.textContent='⬆ Atualizar planilha';}}
   };
   reader.readAsArrayBuffer(file);
 }

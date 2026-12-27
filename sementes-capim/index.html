@@ -1467,7 +1467,7 @@ const SB_HEADERS={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type
 async function sbCarregarMeta(){
   try{
     const r=await fetch(SB_URL+'/rest/v1/sementes_capim_meta?chave=eq.ultima_atualizacao&select=valor',{headers:SB_HEADERS});
-    if(!r.ok) return;
+    if(!r.ok){ console.error('Erro ao carregar meta:', r.status); return; }
     const rows=await r.json();
     if(rows&&rows.length&&rows[0].valor){
       document.getElementById('ref-date').textContent='Atualizado em: '+rows[0].valor;
