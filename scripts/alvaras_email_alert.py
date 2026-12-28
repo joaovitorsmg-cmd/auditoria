@@ -7,7 +7,7 @@ Envia e-mail somente quando há itens OBRIGATÓRIOS com renovação pendente.
 Secrets necessários no repositório (Settings → Secrets → Actions):
   SMTP_USER  — e-mail remetente (ex: alerta@agroquima.com.br)
   SMTP_PASS  — senha ou app password do e-mail remetente
-  SMTP_HOST  — (opcional) servidor SMTP; padrão: webmail.agroquima.com.br (Zimbra)
+  SMTP_HOST  — (opcional) servidor SMTP; padrão: mail.agroquima.com.br
   SMTP_PORT  — (opcional) porta SMTP; padrão: 587
 """
 
@@ -248,7 +248,7 @@ max-width:960px;margin:0 auto;padding:24px;color:#111827;background:#fff">
 
 
 def send_email(html_body, alerts, today):
-    smtp_host = os.environ.get('SMTP_HOST', 'webmail.agroquima.com.br')
+    smtp_host = os.environ.get('SMTP_HOST', 'mail.agroquima.com.br')
     smtp_port = int(os.environ.get('SMTP_PORT', '587'))
     smtp_user = os.environ['SMTP_USER']
     smtp_pass = os.environ['SMTP_PASS']
