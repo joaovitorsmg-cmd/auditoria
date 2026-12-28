@@ -1,0 +1,21 @@
+name: Alertas de Renovação de Alvarás
+
+on:
+  schedule:
+    # Segunda a sexta, 8h BRT (11:00 UTC)
+    - cron: '0 11 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  email-alert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar e enviar alertas de renovação
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+        run: python3 scripts/alvaras_email_alert.py
