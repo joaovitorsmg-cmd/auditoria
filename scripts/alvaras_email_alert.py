@@ -5,10 +5,11 @@ Roda via GitHub Actions diariamente (segunda a sexta, 8h BRT).
 Envia e-mail somente quando há itens OBRIGATÓRIOS com renovação pendente.
 
 Secrets necessários no repositório (Settings → Secrets → Actions):
-  SMTP_USER  — e-mail remetente (ex: alerta@agroquima.com.br)
-  SMTP_PASS  — senha ou app password do e-mail remetente
-  SMTP_HOST  — (opcional) servidor SMTP; padrão: mail.agroquima.com.br
-  SMTP_PORT  — (opcional) porta SMTP; padrão: 587
+  SUPABASE_KEY — service role key do Supabase (bypassa RLS, obrigatório)
+  SMTP_USER    — e-mail remetente (ex: alerta@agroquima.com.br)
+  SMTP_PASS    — senha ou app password do e-mail remetente
+  SMTP_HOST    — (opcional) servidor SMTP; padrão: mail.agroquima.com.br
+  SMTP_PORT    — (opcional) porta SMTP; padrão: 587
 """
 
 import json
@@ -58,14 +59,17 @@ CC_NORTE = 'patrick.lima@agroquima.com.br'
 # CC sempre (Norte e Sul)
 CC_SEMPRE = 'gabriela.amorim@agroquima.com.br'
 
-# ─── Supabase (anon key pública — igual ao index.html) ─────────────────────
+# ─── Supabase ──────────────────────────────────────────────────────────────
 SUPABASE_URL = 'https://yeburvkopwbmnfcmthtz.supabase.co'
-SUPABASE_KEY = (
+# Service role key vem do secret SUPABASE_KEY (server-side, bypassa RLS).
+# Fallback para a anon key pública caso o secret não esteja configurado.
+_ANON_KEY = (
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9'
     '.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InllYnVydmtvcHdibW5mY210aHR6'
     'Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI2ODk5NDMsImV4cCI6MjEwODI2NTk0M30'
     '.3t-4Q8SM9XV0OdQLHktMUmKNItg1byBkyv0HGN3B-74'
 )
+SUPABASE_KEY = os.environ.get('SUPABASE_KEY') or _ANON_KEY
 
 
 def norm(s):
