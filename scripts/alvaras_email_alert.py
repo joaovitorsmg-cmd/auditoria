@@ -7,7 +7,7 @@ Envia e-mail somente quando há itens OBRIGATÓRIOS com renovação pendente.
 Secrets necessários no repositório (Settings → Secrets → Actions):
   SMTP_USER  — e-mail remetente (ex: alerta@agroquima.com.br)
   SMTP_PASS  — senha ou app password do e-mail remetente
-  SMTP_HOST  — (opcional) servidor SMTP; padrão: smtp.office365.com
+  SMTP_HOST  — (opcional) servidor SMTP; padrão: webmail.agroquima.com.br (Zimbra)
   SMTP_PORT  — (opcional) porta SMTP; padrão: 587
 """
 
@@ -248,7 +248,7 @@ max-width:960px;margin:0 auto;padding:24px;color:#111827;background:#fff">
 
 
 def send_email(html_body, alerts, today):
-    smtp_host = os.environ.get('SMTP_HOST', 'smtp.office365.com')
+    smtp_host = os.environ.get('SMTP_HOST', 'webmail.agroquima.com.br')
     smtp_port = int(os.environ.get('SMTP_PORT', '587'))
     smtp_user = os.environ['SMTP_USER']
     smtp_pass = os.environ['SMTP_PASS']
@@ -273,11 +273,17 @@ def send_email(html_body, alerts, today):
     msg.attach(MIMEText(html_body, 'html', 'utf-8'))
 
     all_rcpt = MAIN_TO + cc
-    with smtplib.SMTP(smtp_host, smtp_port, timeout=30) as s:
-        s.ehlo()
-        s.starttls()
-        s.login(smtp_user, smtp_pass)
-        s.sendmail(smtp_user, all_rcpt, msg.as_string())
+    # Porta 465 = SSL direto; demais = STARTTLS
+    if smtp_port == 465:
+        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=30) as s:
+            s.login(smtp_user, smtp_pass)
+            s.sendmail(smtp_user, all_rcpt, msg.as_string())
+    else:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=30) as s:
+            s.ehlo()
+            s.starttls()
+            s.login(smtp_user, smtp_pass)
+            s.sendmail(smtp_user, all_rcpt, msg.as_string())
 
     print(f'E-mail enviado para: {", ".join(all_rcpt)}')
 
