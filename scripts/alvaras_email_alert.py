@@ -84,7 +84,14 @@ def fetch_overrides():
     try:
         with urlopen(req, timeout=15) as r:
             rows = json.loads(r.read())
-            return {row['regId']: row for row in rows}
+            # reg_id = chave; dataVencimento fica em data.dataVencimento
+            result = {}
+            for row in rows:
+                rid = str(row.get('reg_id', ''))
+                d = row.get('data') or {}
+                if rid and d.get('dataVencimento'):
+                    result[rid] = {'dataVencimento': d['dataVencimento']}
+            return result
     except Exception as e:
         print(f'Aviso: não foi possível buscar overrides do Supabase: {e}')
         return {}
@@ -248,8 +255,8 @@ max-width:960px;margin:0 auto;padding:24px;color:#111827;background:#fff">
 
 
 def send_email(html_body, alerts, today):
-    smtp_host = os.environ.get('SMTP_HOST', 'mail.agroquima.com.br')
-    smtp_port = int(os.environ.get('SMTP_PORT', '587'))
+    smtp_host = os.environ.get('SMTP_HOST') or 'mail.agroquima.com.br'
+    smtp_port = int(os.environ.get('SMTP_PORT') or '587')
     smtp_user = os.environ['SMTP_USER']
     smtp_pass = os.environ['SMTP_PASS']
 
