@@ -461,6 +461,7 @@ html[data-theme="dark"] .obrig-badge{background:#3A1E00;color:#FFB74D;border-col
     <div class="filter-group"><label>Filial</label><select id="rnFilial" onchange="renderRenovacoes()"><option value="">Todas</option></select></div>
     <div class="filter-group"><label>Auditor</label><select id="rnAuditor" onchange="renderRenovacoes()"><option value="">Todos</option></select></div>
     <div class="filter-group"><label>Documento</label><select id="rnTipo" onchange="renderRenovacoes()"><option value="">Todos</option></select></div>
+    <div class="filter-group"><label>Obrigatório</label><select id="rnObrig" onchange="renderRenovacoes()"><option value="1">Somente obrigatórios</option><option value="">Todos</option><option value="0">Não obrigatórios</option></select></div>
     <div class="filter-group"><label>Agrupar por</label>
       <select id="rnGroup" onchange="renderRenovacoes()"><option value="">Nenhum</option><option value="filial">Filial</option><option value="auditor">Auditor</option></select></div>
     <div class="filter-spacer"></div>
@@ -1187,6 +1188,7 @@ var rnFaixa=null;
 function rnReset(){
   rnFaixa=null;
   ['rnRegiao','rnFilial','rnAuditor','rnTipo','rnGroup'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  const rnObrigEl=document.getElementById('rnObrig');if(rnObrigEl)rnObrigEl.value='1';
   renderRenovacoes();
 }
 function rnFill(id,opts,cur){
@@ -1200,12 +1202,14 @@ function rnBaseList(){
 }
 function rnFiltered(){
   const g=id=>document.getElementById(id)?.value||'';
-  const fR=g('rnRegiao'),fF=g('rnFilial'),fA=g('rnAuditor'),fT=g('rnTipo');
+  const fR=g('rnRegiao'),fF=g('rnFilial'),fA=g('rnAuditor'),fT=g('rnTipo'),fO=g('rnObrig');
   let l=rnBaseList();
   if(fR) l=l.filter(r=>(r.branch.regiao||'')===fR);
   if(fF) l=l.filter(r=>String(r.filialId)===fF);
   if(fA) l=l.filter(r=>r.branch.auditor===fA);
   if(fT) l=l.filter(r=>r.catalogKey===fT);
+  if(fO==='1') l=l.filter(r=>r.obrigatorio);
+  else if(fO==='0') l=l.filter(r=>!r.obrigatorio);
   return l;
 }
 function rnSort(l,group){
