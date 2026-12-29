@@ -128,11 +128,26 @@ jobs:
           mkdir -p banco-de-horas
           curl -fsSL "https://raw.githubusercontent.com/joaovitorsmg-cmd/ACOMPANHAMENTO-BH/main/index.html" -o banco-de-horas/index.html
 
+      - name: Baixar Sementes Capim
+        run: |
+          mkdir -p sementes-capim
+          curl -fsSL "https://raw.githubusercontent.com/joaovitorsmg-cmd/Sementes-Capim/main/index.html" -o sementes-capim/index.html
+
+      - name: Baixar Custo Infraestrutura
+        run: |
+          mkdir -p custo-infraestrutura
+          curl -fsSL "https://raw.githubusercontent.com/joaovitorsmg-cmd/Custo-Infraestrutura/main/index.html" -o custo-infraestrutura/index.html
+
+      - name: Baixar Produção UBS Fagro
+        run: |
+          mkdir -p producao-ubs-fagro
+          curl -fsSL "https://raw.githubusercontent.com/joaovitorsmg-cmd/Produ-o-UBS-FAGRO/main/index.html" -o producao-ubs-fagro/index.html
+
       - name: Publicar se houver mudança
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add controledelote ranking-auditoria controle-emprestimos entrega-futura vencidos-agroquima progresso-d60 mapadespesa alvaras-e-licencas contagem-agroquima agenda-agroquima auditoria-semanal analise-compra-agricola agenda-jvm nfs-acompanhamento analise-laboratorio-beneficiamento banco-de-horas
+          git add controledelote ranking-auditoria controle-emprestimos entrega-futura vencidos-agroquima progresso-d60 mapadespesa alvaras-e-licencas contagem-agroquima agenda-agroquima auditoria-semanal analise-compra-agricola agenda-jvm nfs-acompanhamento analise-laboratorio-beneficiamento banco-de-horas sementes-capim custo-infraestrutura producao-ubs-fagro
           if git diff --cached --quiet; then
             echo "Nada novo para publicar."
           else
