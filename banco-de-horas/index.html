@@ -653,6 +653,17 @@ body:not(.presentation) .ps-shortcut-bar { display: none; }
   </div>
 </div>
 
+<!-- Confirmação dentro da página: a caixa nativa confirm() é cancelada por navegadores automatizados -->
+<div id="ask-overlay" role="dialog" aria-modal="true" aria-labelledby="ask-msg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:10000;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px;max-width:400px;width:90%;text-align:center">
+    <div id="ask-msg" style="font-size:14px;color:var(--text);margin-bottom:22px;line-height:1.5;white-space:pre-line"></div>
+    <div style="display:flex;gap:10px">
+      <button type="button" id="ask-cancel" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;font-size:13px">Cancelar</button>
+      <button type="button" id="ask-ok" style="flex:1;padding:10px;border-radius:8px;border:none;background:var(--red);color:#fff;cursor:pointer;font-weight:700;font-size:13px">Confirmar</button>
+    </div>
+  </div>
+</div>
+
 <div class="presentation-banner">▶ MODO APRESENTAÇÃO — pressione ESC para sair</div>
 
 <!-- OPENING SLIDE -->
@@ -1578,6 +1589,7 @@ function parseXLSX(file) {
 //  UI
 // ══════════════════════════════════════════════
 function showUpload() {
+  document.getElementById('file-input').value='';
   document.getElementById('upload-screen').style.display='flex';
   document.getElementById('main-content').style.display='none';
   document.getElementById('btn-reset').style.display='none';
@@ -1603,13 +1615,21 @@ dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dra
 dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
 dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
 
+function askConfirm(msg, onOk) {
+  const o = document.getElementById('ask-overlay');
+  document.getElementById('ask-msg').textContent = msg;
+  document.getElementById('ask-ok').onclick = () => { o.style.display='none'; onOk(); };
+  document.getElementById('ask-cancel').onclick = () => { o.style.display='none'; };
+  o.style.display = 'flex';
+}
+
 function confirmReset() {
-  if (confirm('Limpar dados atuais e carregar novo arquivo?\n\nAs observações salvas serão mantidas.')) {
+  askConfirm('Limpar dados atuais e carregar novo arquivo?\n\nAs observações salvas serão mantidas.', () => {
     localStorage.removeItem('aq_bh_data');
     allData = [];
     document.getElementById('header-period').style.display='none';
     showUpload();
-  }
+  });
 }
 
 // ══════════════════════════════════════════════
@@ -2130,11 +2150,11 @@ function showCPPanel() {
 }
 
 function confirmResetCP() {
-  if (confirm('Limpar dados do Cartão de Ponto?')) {
+  askConfirm('Limpar dados do Cartão de Ponto?', () => {
     cpAllData = []; cpFiltered = []; cpKPIFilter = null;
     document.getElementById('tab-badge-cp').style.display='none';
     switchTab('cp');
-  }
+  });
 }
 
 function fillSelectPreserve(id, values) {
