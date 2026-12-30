@@ -196,6 +196,7 @@ tr.row-porteiro td { opacity:.5;font-style:italic; }
 }
 .btn-upload:hover { background: var(--accent2); }
 #file-input { display: none; }
+@media (max-width:600px) { .hist-txt { display:none; } #btn-hist { padding-left:6px; padding-right:6px; } }
 .upload-hint { color: var(--text3); font-size: 11px; margin-top: 12px; }
 
 /* ── MAIN CONTENT ── */
@@ -623,6 +624,7 @@ body:not(.presentation) .ps-shortcut-bar { display: none; }
     <span class="sync-dot" id="sync-dot" title="Sincronização Supabase"></span>
     <button class="btn-icon" id="btn-presentation" onclick="togglePresentation()" title="Modo Apresentação">📊 Apresentação</button>
     <button class="btn-icon" onclick="toggleTheme()" title="Alternar tema">🌓</button>
+    <button class="btn-icon" type="button" id="btn-hist" onclick="openHistorico()" title="Histórico de importações" aria-label="Histórico de importações">🕘<span class="hist-txt"> Histórico</span></button>
     <button class="btn-icon btn-danger" id="btn-reset" style="display:none" onclick="confirmReset()">🔄 Atualizar Base</button>
     <button class="btn-clear-all" id="btn-clear-all" onclick="showClearAll()" title="Limpeza geral de dados">⚙</button>
   </div>
@@ -661,6 +663,20 @@ body:not(.presentation) .ps-shortcut-bar { display: none; }
       <button type="button" id="ask-cancel" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;font-size:13px">Cancelar</button>
       <button type="button" id="ask-ok" style="flex:1;padding:10px;border-radius:8px;border:none;background:var(--red);color:#fff;cursor:pointer;font-weight:700;font-size:13px">Confirmar</button>
     </div>
+  </div>
+</div>
+
+<div id="hist-overlay" role="dialog" aria-modal="true" onclick="if(event.target===this)closeHistorico()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9998;align-items:center;justify-content:center">
+  <div style="background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:20px;max-width:560px;width:94%;max-height:80vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <strong>Histórico de importações</strong>
+      <button type="button" class="btn-capture" id="hist-close" onclick="closeHistorico()">Fechar</button>
+    </div>
+    <div id="hist-status" style="font-size:13px;color:var(--text2)"></div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;text-align:left">
+      <thead><tr><th>Data e hora</th><th>Período</th><th>Colaboradores</th><th>Críticos (&gt;6h)</th></tr></thead>
+      <tbody id="hist-body"></tbody>
+    </table>
   </div>
 </div>
 
@@ -1622,6 +1638,33 @@ function askConfirm(msg, onOk) {
   document.getElementById('ask-cancel').onclick = () => { o.style.display='none'; };
   o.style.display = 'flex';
 }
+
+async function openHistorico() {
+  const status = document.getElementById('hist-status');
+  const body = document.getElementById('hist-body');
+  body.innerHTML = '';
+  status.textContent = 'Carregando…';
+  document.getElementById('hist-overlay').style.display = 'flex';
+  try {
+    if (!sb) throw new Error('sem conexão');
+    const { data, error } = await sb.from('bh_import_log')
+      .select('periodo, imported_at, data')
+      .order('imported_at', { ascending: false })
+      .limit(20);
+    if (error) throw error;
+    status.textContent = data.length ? 'Últimas ' + data.length + ' importações' : 'Nenhuma importação registrada.';
+    data.forEach(row => {
+      const tr = body.insertRow();
+      const itens = row.data || [];
+      [new Date(row.imported_at).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}),
+       row.periodo, itens.length, itens.filter(d => d.status === 'critico').length
+      ].forEach(v => { const td = tr.insertCell(); td.textContent = v; td.style.cssText = 'padding:6px 4px;border-top:1px solid var(--border)'; });
+    });
+  } catch(e) {
+    status.textContent = 'Não foi possível carregar o histórico.';
+  }
+}
+function closeHistorico() { document.getElementById('hist-overlay').style.display = 'none'; }
 
 function confirmReset() {
   askConfirm('Limpar dados atuais e carregar novo arquivo?\n\nAs observações salvas serão mantidas.', () => {
